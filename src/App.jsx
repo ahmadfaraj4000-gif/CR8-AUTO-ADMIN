@@ -8,7 +8,7 @@ import NewAppointmentModal from './components/NewAppointmentModal'
 import InvoiceGenerator from './components/InvoiceGenerator'
 import EstimateLeads from './components/EstimateLeads'
 import CustomerDatabase from './components/CustomerDatabase'
-import logo from './assets/logo.png'
+import logo from './assets/logo-on-dark.png'
 
 const CUSTOMER_KEY = 'cr8CustomerDatabase'
 const DELETED_CUSTOMER_KEY = 'cr8DeletedCustomers'
@@ -756,12 +756,6 @@ export default function App() {
       <aside className="sidebar">
         <div className="sidebar-brand">
           <img src={logo} alt="CR8 Autos" className="sidebar-logo" />
-          <span className="sidebar-brand-divider" aria-hidden="true" />
-          <div className="sidebar-brand-copy">
-            <p className="eyebrow">CR8 AUTOS</p>
-            <h2>Shop Command</h2>
-            <p className="muted">Owner operations dashboard</p>
-          </div>
         </div>
 
         <button
@@ -783,9 +777,9 @@ export default function App() {
           onClick={() => setMobileNavOpen((open) => !open)}
         >
           <span className="mobile-nav-icon" aria-hidden="true">☰</span>
-          <span>{mobileNavOpen ? 'Collapse' : 'Expand menu'}</span>
+          <span>{mobileNavOpen ? 'Close menu' : 'Menu'}</span>
         </button>
-        <span className="mobile-role-pill">{formatRole(profile?.role)}</span>
+
 
         <div id="admin-navigation" className={`sidebar-collapsible${mobileNavOpen ? ' open' : ''}`}>
           <nav className="side-nav" aria-label="Admin sections">
@@ -821,9 +815,8 @@ export default function App() {
       <main className="main-panel">
         <header className="page-header">
           <div>
-            <p className="eyebrow">Dashboard</p>
             <h1>
-              {activeTab === 'appointments' && 'Shop Command Center'}
+              {activeTab === 'appointments' && 'Appointments'}
               {activeTab === 'calendar' && 'Calendar'}
               {activeTab === 'applications' && 'Applications'}
               {activeTab === 'invoices' && 'Invoices'}
@@ -836,6 +829,7 @@ export default function App() {
             <div className="header-actions">
               <input
                 className="search-input"
+                aria-label="Search records"
                 placeholder={
                   activeTab === 'applications'
                     ? 'Search applications...'
@@ -843,7 +837,7 @@ export default function App() {
                       ? 'Search customers...'
                     : activeTab === 'leads'
                       ? 'Search estimate leads...'
-                      : 'Search customer, vehicle, phone, status...'
+                      : 'Search bookings'
                 }
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -851,7 +845,7 @@ export default function App() {
 
               {['appointments', 'calendar'].includes(activeTab) ? (
                 <button className="primary-btn header-btn" onClick={() => setShowNewModal(true)}>
-                  + New Appointment
+                  New appointment
                 </button>
               ) : null}
             </div>
@@ -885,16 +879,16 @@ export default function App() {
             </section>
 
             <section className="view-tabs">
-              <button className={appointmentView === 'new_requests' ? 'active' : ''} onClick={() => setAppointmentView('new_requests')}>
+              <button aria-pressed={appointmentView === 'new_requests'} className={appointmentView === 'new_requests' ? 'active' : ''} onClick={() => setAppointmentView('new_requests')}>
                 New Requests
               </button>
-              <button className={appointmentView === 'in_shop' ? 'active' : ''} onClick={() => setAppointmentView('in_shop')}>
+              <button aria-pressed={appointmentView === 'in_shop'} className={appointmentView === 'in_shop' ? 'active' : ''} onClick={() => setAppointmentView('in_shop')}>
                 In Shop
               </button>
-              <button className={appointmentView === 'needs_attention' ? 'active' : ''} onClick={() => setAppointmentView('needs_attention')}>
+              <button aria-pressed={appointmentView === 'needs_attention'} className={appointmentView === 'needs_attention' ? 'active' : ''} onClick={() => setAppointmentView('needs_attention')}>
                 Waiting / Follow Up
               </button>
-              <button className={appointmentView === 'completed_archived' ? 'active' : ''} onClick={() => setAppointmentView('completed_archived')}>
+              <button aria-pressed={appointmentView === 'completed_archived'} className={appointmentView === 'completed_archived' ? 'active' : ''} onClick={() => setAppointmentView('completed_archived')}>
                 Completed / Archived
               </button>
             </section>

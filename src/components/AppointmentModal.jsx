@@ -276,7 +276,7 @@ export default function AppointmentModal({ booking, onClose, onSaved }) {
             {deleting ? 'Deleting...' : 'Delete permanently'}
           </button>
           <button className="ghost-btn" onClick={onClose}>Cancel</button>
-          <button onClick={handleSave} disabled={saving}>
+          <button className="primary-btn" onClick={handleSave} disabled={saving}>
             {saving ? 'Saving...' : 'Save changes'}
           </button>
         </div>

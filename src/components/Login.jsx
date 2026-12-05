@@ -49,7 +49,7 @@ export default function Login() {
 
         {error ? <div className="error-box">{error}</div> : null}
 
-        <button type="submit" disabled={loading}>
+        <button className="primary-btn" type="submit" disabled={loading}>
           {loading ? 'Signing in...' : 'Sign In'}
         </button>
       </form>

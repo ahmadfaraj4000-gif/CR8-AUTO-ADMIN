@@ -1,3 +1,4 @@
+import RecordActions from './RecordActions'
 import { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
@@ -216,6 +217,7 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
     const appointmentNotes = [
       'Converted from online photo estimate submission.',
       lead.description ? `Customer description: ${lead.description}` : '',
+      lead.admin_notes ? `Staff notes: ${lead.admin_notes}` : '',
       reviewSummary ? `Photo review notes: ${reviewSummary}` : '',
       lead.estimate_range ? `Rough range: ${lead.estimate_range}` : '',
       lead.vin ? `VIN: ${lead.vin}` : '',
@@ -267,10 +269,6 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
       return
     }
 
-    const photoPaths = normalizeArray(lead.photo_urls)
-      .map(getEstimatePhotoPath)
-      .filter(Boolean)
-
     const { error: leadError } = await supabase
       .from('estimate_leads')
       .delete()
@@ -282,16 +280,6 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
       setError(leadError.message)
       setConverting(false)
       return
-    }
-
-    if (photoPaths.length) {
-      const { error: photoError } = await supabase.storage
-        .from('estimate-lead-photos')
-        .remove(photoPaths)
-
-      if (photoError) {
-        console.warn('Converted estimate lead, but photo cleanup failed:', photoError)
-      }
     }
 
     setConverting(false)
@@ -404,33 +392,26 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
                   </div>
                 </div>
 
-                <div className="quick-actions estimate-quick-actions">
-                  <div className="quick-action-row quick-action-row-primary">
-                    <button className="primary-btn small" onClick={() => openLead(lead)}>
-                      Open Details
+                <RecordActions label="Review estimate" onOpen={() => openLead(lead)}>
+                  {lead.phone ? <a className="ghost-btn small" href={phoneLink(lead.phone)}>Call</a> : null}
+                  {lead.phone ? <a className="ghost-btn small" href={smsLink(lead.phone)}>Text</a> : null}
+
+                  {lead.status !== 'contacted' ? (
+                    <button className="ghost-btn small" onClick={() => quickStatus(lead, 'contacted')}>
+                      Mark Contacted
                     </button>
-                    {lead.phone ? <a className="ghost-btn small" href={phoneLink(lead.phone)}>Call</a> : null}
-                    {lead.phone ? <a className="ghost-btn small" href={smsLink(lead.phone)}>Text</a> : null}
-                  </div>
+                  ) : null}
 
-                  <div className="quick-action-row quick-action-row-workflow">
-                    {lead.status !== 'contacted' ? (
-                      <button className="ghost-btn small" onClick={() => quickStatus(lead, 'contacted')}>
-                        Mark Contacted
-                      </button>
-                    ) : null}
-
-                    {lead.status !== 'booked' ? (
-                      <button className="ghost-btn small" onClick={() => quickStatus(lead, 'booked')}>
-                        Mark Booked
-                      </button>
-                    ) : null}
-
-                    <button className="success-btn small" onClick={() => convertToAppointment(lead)} disabled={converting}>
-                      Convert to Appointment
+                  {lead.status !== 'booked' ? (
+                    <button className="ghost-btn small" onClick={() => quickStatus(lead, 'booked')}>
+                      Mark Booked
                     </button>
-                  </div>
-                </div>
+                  ) : null}
+
+                  <button className="ghost-btn small" onClick={() => convertToAppointment(lead)} disabled={converting}>
+                    Convert to Appointment
+                  </button>
+                </RecordActions>
               </article>
             )
           })}
@@ -577,7 +558,7 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
               </div>
 
               <div className="estimate-modal-action-row primary-actions">
-                <button className="success-btn" onClick={() => convertToAppointment(selectedLead)} disabled={converting}>
+                <button className="ghost-btn" onClick={() => convertToAppointment(selectedLead)} disabled={converting}>
                   {converting ? 'Converting...' : 'Convert to Appointment'}
                 </button>
                 <button className="primary-btn" onClick={saveLead} disabled={saving}>

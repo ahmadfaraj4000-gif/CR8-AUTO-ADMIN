@@ -1,3 +1,4 @@
+import RecordActions from './RecordActions'
 function formatStatus(status) {
   return (status || 'new').replaceAll('_', ' ')
 }
@@ -106,7 +107,7 @@ export default function AppointmentList({
                   </span>
                 </div>
 
-                <div className="shop-tracking-row">
+                {(booking.dropoff_date || booking.pickup_date) && <div className="shop-tracking-row">
                   <span className={getDaysBadgeClass(days, booking.pickup_date)}>
                     {days === null
                       ? 'Not dropped off'
@@ -122,11 +123,11 @@ export default function AppointmentList({
                   <span className="tracking-detail">
                     Pickup: {booking.pickup_date || '—'}
                   </span>
-                </div>
+                </div>}
               </div>
             </div>
 
-            <div className="quick-actions">
+            <RecordActions label="Review appointment" onOpen={() => onSelect(booking)}>
               {booking.phone ? (
                 <>
                   <a className="ghost-btn small" href={phoneLink(booking.phone)}>
@@ -139,13 +140,10 @@ export default function AppointmentList({
                 </>
               ) : null}
 
-              <button className="ghost-btn small" onClick={() => onSelect(booking)}>
-                Open
-              </button>
 
               {booking.status !== 'archived' && !booking.dropoff_date ? (
                 <button
-                  className="primary-btn small"
+                  className="ghost-btn small"
                   onClick={() => onDroppedOff(booking.id)}
                 >
                   Dropped Off
@@ -181,7 +179,7 @@ export default function AppointmentList({
 
               {booking.status !== 'completed' && booking.status !== 'archived' ? (
                 <button
-                  className="success-btn small"
+                  className="ghost-btn small"
                   onClick={() => onPickedUp(booking.id)}
                 >
                   Picked Up
@@ -190,20 +188,20 @@ export default function AppointmentList({
 
               {booking.status !== 'archived' ? (
                 <button
-                  className="archive-btn small"
+                  className="ghost-btn small"
                   onClick={() => onStatusChange(booking.id, 'archived')}
                 >
                   Hide
                 </button>
               ) : (
                 <button
-                  className="primary-btn small"
+                  className="ghost-btn small"
                   onClick={() => onStatusChange(booking.id, 'new')}
                 >
                   Restore
                 </button>
               )}
-            </div>
+            </RecordActions>
           </article>
         )
       })}

@@ -157,7 +157,7 @@ export default function NewAppointmentModal({
             Cancel
           </button>
 
-          <button onClick={handleSave} disabled={saving}>
+          <button className="primary-btn" onClick={handleSave} disabled={saving}>
             {saving ? 'Saving...' : 'Create Appointment'}
           </button>
         </div>
