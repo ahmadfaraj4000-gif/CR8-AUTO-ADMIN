@@ -80,7 +80,7 @@ button {
 .auth-card button,
 .modal-actions button:last-child,
 .side-nav button.active {
-  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  background: var(--accent);
   border: none;
   color: white;
   border-radius: 12px;
@@ -727,7 +727,7 @@ code {
 }
 
 .primary-btn{
-  background:linear-gradient(180deg,var(--accent-2),var(--accent));
+  background:var(--accent);
   border:none;
   color:#fff;
   padding:12px 16px;
@@ -2685,7 +2685,7 @@ body { background: var(--bg); color: var(--text); }
   width: 100%;
   height: 5px;
   margin: 2px 0 4px;
-  background: linear-gradient(90deg, #171817 0 32%, #c51d24 32% 100%);
+  background: #c51d24;
   transform: skewX(-18deg);
 }
 
