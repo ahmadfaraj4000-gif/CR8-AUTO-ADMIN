@@ -2,23 +2,9 @@ import { deleteRecord } from '../lib/recordDeletion'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-const statusOptions = [
-  'new',
-  'contacted',
-  'follow_up_needed',
-  'confirmed',
-  'car_in_shop',
-  'waiting_on_parts',
-  'completed',
-  'cancelled'
-]
-
-function formatStatus(status) {
-  return (status || 'new').replaceAll('_', ' ')
-}
+import { appointmentStage } from '../lib/appointmentStage'
 
 export default function AppointmentModal({ canDelete, booking, onClose, onSaved }) {
-  const [status, setStatus] = useState('new')
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -28,7 +14,6 @@ export default function AppointmentModal({ canDelete, booking, onClose, onSaved 
 
   useEffect(() => {
     if (booking) {
-      setStatus(booking.status || 'new')
       setNotes(booking.notes || '')
     }
   }, [booking])
@@ -86,7 +71,6 @@ export default function AppointmentModal({ canDelete, booking, onClose, onSaved 
     const { error } = await supabase
       .from('bookings')
       .update({
-        status,
         notes,
         updated_at: new Date().toISOString()
       })
@@ -200,7 +184,7 @@ export default function AppointmentModal({ canDelete, booking, onClose, onSaved 
                       <div className="history-note-meta">
                         <strong>{item.appointment_date || '—'}</strong>
                         <span className={`status-pill status-${item.status || 'new'}`}>
-                          {formatStatus(item.status)}
+                          {appointmentStage(item)}
                         </span>
                       </div>
                       <div className="cell-sub">{item.notes}</div>
@@ -234,7 +218,7 @@ export default function AppointmentModal({ canDelete, booking, onClose, onSaved 
                         <td>{item.service || '—'}</td>
                         <td>
                           <span className={`status-pill status-${item.status || 'new'}`}>
-                            {formatStatus(item.status)}
+                            {appointmentStage(item)}
                           </span>
                         </td>
                       </tr>
@@ -247,15 +231,6 @@ export default function AppointmentModal({ canDelete, booking, onClose, onSaved 
             )}
           </div>
         </div>
-
-        <label htmlFor="appointment-status">Status</label>
-        <select id="appointment-status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          {statusOptions.map((item) => (
-            <option key={item} value={item}>
-              {item.replaceAll('_', ' ')}
-            </option>
-          ))}
-        </select>
 
         <label>Internal notes</label>
         <textarea

@@ -3695,3 +3695,9 @@ body .delete-btn:hover { background: #f9eaed !important; }
 .schedule-entry:hover, .schedule-entry:focus-visible { border-color: #555; }
 .schedule-more { margin-top: 3px; border: 0; border-radius: 4px; padding: 5px 7px; font-size: 12px; }
 @media (pointer: coarse) { .schedule-entry, .schedule-more { min-height: 44px; } }
+
+.side-nav button { position: relative; }
+.nav-count { flex: none; margin-inline-start: auto; padding: 2px 6px; min-width: 20px; border-radius: 20px; background: #a62031; color: white; font-size: 12px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (min-width: 901px) {
+  .sidebar-is-collapsed .nav-count { position: absolute; top: 1px; right: 1px; min-width: 15px; padding: 0 3px; font-size: 10px; line-height: 15px; }
+}

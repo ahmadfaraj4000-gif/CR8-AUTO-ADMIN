@@ -1,3 +1,4 @@
+import { appointmentStage } from './lib/appointmentStage'
 import { finishRecordPhotoCleanup } from './lib/recordDeletion'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
@@ -80,38 +81,7 @@ function formatStatus(status) {
 }
 
 function todayISO() {
-  return new Date().toISOString().split('T')[0]
-}
-
-function isThisWeek(dateValue) {
-  if (!dateValue) return false
-
-  const d = new Date(`${dateValue}T00:00:00`)
-  const now = new Date()
-
-  const start = new Date(now)
-  start.setDate(now.getDate() - now.getDay())
-  start.setHours(0, 0, 0, 0)
-
-  const end = new Date(start)
-  end.setDate(start.getDate() + 7)
-
-  return d >= start && d < end
-}
-
-function getDaysInShop(dropoffDate, pickupDate) {
-  if (!dropoffDate) return null
-
-  const start = new Date(`${dropoffDate}T00:00:00`)
-  const end = pickupDate
-    ? new Date(`${pickupDate}T00:00:00`)
-    : new Date()
-
-  start.setHours(0, 0, 0, 0)
-  end.setHours(0, 0, 0, 0)
-
-  const diff = end - start
-  return Math.max(0, Math.floor(diff / 86400000))
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())
 }
 
 function loadSavedCustomers() {
@@ -218,7 +188,7 @@ export default function App() {
   const [selectedBooking, setSelectedBooking] = useState(null)
   const [selectedApplication, setSelectedApplication] = useState(null)
   const [activeTab, setActiveTab] = useState('appointments')
-  const [appointmentView, setAppointmentView] = useState('new_requests')
+  const [appointmentView, setAppointmentView] = useState('All')
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const [showNewModal, setShowNewModal] = useState(false)
@@ -308,6 +278,22 @@ export default function App() {
 
     migrateLocalCustomers()
   }, [session, supabaseCustomers, savedCustomers])
+
+  useEffect(() => {
+    if (!session?.user) return
+    function refresh() {
+      if (document.visibilityState === 'visible') {
+        loadBookings()
+        loadEstimateLeads()
+      }
+    }
+    const timer = window.setInterval(refresh, 60000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [session])
 
   async function loadBookings() {
     const { data, error } = await supabase
@@ -400,32 +386,8 @@ export default function App() {
   async function handleEstimateConverted() {
     await Promise.all([loadBookings(), loadEstimateLeads()])
     setActiveTab('appointments')
-    setAppointmentView('new_requests')
-  }
-
-  async function updateBookingStatus(id, status) {
-    const updates = { status }
-
-    if (status === 'car_in_shop') {
-      updates.dropoff_date = todayISO()
-      updates.pickup_date = null
-    }
-
-    if (status === 'completed') {
-      updates.pickup_date = todayISO()
-    }
-
-    const { error } = await supabase
-      .from('bookings')
-      .update(updates)
-      .eq('id', id)
-
-    if (error) {
-      setError(error.message)
-      return
-    }
-
-    await loadBookings()
+    setSearch('')
+    setAppointmentView('All')
   }
 
   async function markDroppedOff(id) {
@@ -433,10 +395,11 @@ export default function App() {
       .from('bookings')
       .update({
         dropoff_date: todayISO(),
-        pickup_date: null,
         status: 'car_in_shop'
       })
       .eq('id', id)
+      .is('pickup_date', null)
+      .not('status', 'in', '(completed,cancelled,archived)')
 
     if (error) {
       setError(error.message)
@@ -454,6 +417,8 @@ export default function App() {
         status: 'completed'
       })
       .eq('id', id)
+      .is('pickup_date', null)
+      .not('status', 'in', '(completed,cancelled,archived)')
 
     if (error) {
       setError(error.message)
@@ -590,37 +555,9 @@ export default function App() {
   )
 
   const filteredBookings = useMemo(() => {
-    let rows = activeBookings
-
-    if (appointmentView === 'new_requests') {
-      rows = activeBookings.filter((b) =>
-        ['new', 'contacted', 'confirmed'].includes(b.status || 'new')
-      )
-    }
-
-    if (appointmentView === 'in_shop') {
-      rows = activeBookings.filter((b) => b.status === 'car_in_shop')
-    }
-
-    if (appointmentView === 'needs_attention') {
-      rows = activeBookings.filter((b) => {
-        const days = getDaysInShop(b.dropoff_date, b.pickup_date)
-        return (
-          b.status === 'waiting_on_parts' ||
-          b.status === 'follow_up_needed' ||
-          (days !== null && days >= 3 && !b.pickup_date)
-        )
-      })
-    }
-
-    if (appointmentView === 'completed_archived') {
-      rows = bookings.filter((b) =>
-        ['completed', 'archived', 'cancelled'].includes(b.status)
-      )
-    }
-
+    const rows = appointmentView === 'All' ? bookings : bookings.filter(b => appointmentStage(b) === appointmentView)
     return searchBookings(rows, search)
-  }, [bookings, activeBookings, appointmentView, search])
+  }, [bookings, appointmentView, search])
 
   const filteredApplications = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -731,25 +668,8 @@ export default function App() {
     })
   }, [customers, search])
 
-  const stats = useMemo(() => {
-    return {
-      newRequests: activeBookings.filter((b) =>
-        ['new', 'contacted', 'confirmed'].includes(b.status || 'new')
-      ).length,
-      inShop: activeBookings.filter((b) => b.status === 'car_in_shop').length,
-      needsAttention: activeBookings.filter((b) => {
-        const days = getDaysInShop(b.dropoff_date, b.pickup_date)
-        return (
-          b.status === 'waiting_on_parts' ||
-          b.status === 'follow_up_needed' ||
-          (days !== null && days >= 3 && !b.pickup_date)
-        )
-      }).length,
-      completedThisWeek: bookings.filter((b) =>
-        b.status === 'completed' && isThisWeek(b.pickup_date || b.appointment_date)
-      ).length
-    }
-  }, [bookings, activeBookings])
+  const newAppointments = bookings.filter(b => (b.status || 'new') === 'new').length
+  const newEstimates = estimateLeads.filter(l => (l.status || 'new') === 'new').length
 
   const canDeleteRecords = Boolean(profile?.active && ['admin', 'owner'].includes(profile.role?.toLowerCase()))
 
@@ -796,8 +716,9 @@ export default function App() {
 
         <div id="admin-navigation" className={`sidebar-collapsible${mobileNavOpen ? ' open' : ''}`}>
           <nav className="side-nav" aria-label="Admin sections">
-            <button title="Appointments" className={activeTab === 'appointments' ? 'active' : ''} onClick={() => selectTab('appointments')}>
+            <button title="Appointments" aria-label={`Appointments, ${newAppointments} new`} className={activeTab === 'appointments' ? 'active' : ''} onClick={() => selectTab('appointments')}>
               <span className="tab-icon" aria-hidden="true"><NavIcon name="appointments" /></span><span className="tab-label">Appointments</span>
+              {newAppointments > 0 && <span className="nav-count" aria-hidden="true">{newAppointments > 99 ? '99+' : newAppointments}</span>}
             </button>
             <button title="Calendar" className={activeTab === 'calendar' ? 'active' : ''} onClick={() => selectTab('calendar')}>
               <span className="tab-icon" aria-hidden="true"><NavIcon name="calendar" /></span><span className="tab-label">Calendar</span>
@@ -811,8 +732,9 @@ export default function App() {
             <button title="Customers" className={activeTab === 'customers' ? 'active' : ''} onClick={() => selectTab('customers')}>
               <span className="tab-icon" aria-hidden="true"><NavIcon name="customers" /></span><span className="tab-label">Customers</span>
             </button>
-            <button title="Estimate Leads" className={activeTab === 'leads' ? 'active' : ''} onClick={() => selectTab('leads')}>
+            <button title="Estimate Leads" aria-label={`Estimate Leads, ${newEstimates} new`} className={activeTab === 'leads' ? 'active' : ''} onClick={() => selectTab('leads')}>
               <span className="tab-icon" aria-hidden="true"><NavIcon name="leads" /></span><span className="tab-label">Estimate Leads</span>
+              {newEstimates > 0 && <span className="nav-count" aria-hidden="true">{newEstimates > 99 ? '99+' : newEstimates}</span>}
             </button>
           </nav>
 
@@ -869,47 +791,18 @@ export default function App() {
 
         {activeTab === 'appointments' ? (
           <>
-            <section className="stats-grid stats-grid-owner">
-              <article className="stat-card urgent">
-                <span>New Requests</span>
-                <strong>{stats.newRequests}</strong>
-              </article>
-
-              <article className="stat-card blue">
-                <span>Cars In Shop</span>
-                <strong>{stats.inShop}</strong>
-              </article>
-
-              <article className="stat-card warning">
-                <span>Needs Attention</span>
-                <strong>{stats.needsAttention}</strong>
-              </article>
-
-              <article className="stat-card success">
-                <span>Completed This Week</span>
-                <strong>{stats.completedThisWeek}</strong>
-              </article>
-            </section>
-
-            <section className="view-tabs">
-              <button aria-pressed={appointmentView === 'new_requests'} className={appointmentView === 'new_requests' ? 'active' : ''} onClick={() => setAppointmentView('new_requests')}>
-                New Requests
-              </button>
-              <button aria-pressed={appointmentView === 'in_shop'} className={appointmentView === 'in_shop' ? 'active' : ''} onClick={() => setAppointmentView('in_shop')}>
-                In Shop
-              </button>
-              <button aria-pressed={appointmentView === 'needs_attention'} className={appointmentView === 'needs_attention' ? 'active' : ''} onClick={() => setAppointmentView('needs_attention')}>
-                Waiting / Follow Up
-              </button>
-              <button aria-pressed={appointmentView === 'completed_archived'} className={appointmentView === 'completed_archived' ? 'active' : ''} onClick={() => setAppointmentView('completed_archived')}>
-                Completed / Cancelled / Archived
-              </button>
+            <section className="view-tabs" aria-label="Filter appointments">
+              {['All', 'Scheduled', 'In shop', 'Picked up'].map(view => (
+                <button key={view} aria-pressed={appointmentView === view}
+                  className={appointmentView === view ? 'active' : ''} onClick={() => setAppointmentView(view)}>
+                  {view}
+                </button>
+              ))}
             </section>
 
             <AppointmentList
               bookings={filteredBookings}
               onSelect={setSelectedBooking}
-              onStatusChange={updateBookingStatus}
               onDroppedOff={markDroppedOff}
               onPickedUp={markPickedUp}
             />

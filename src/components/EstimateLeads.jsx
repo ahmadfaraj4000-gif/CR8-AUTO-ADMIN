@@ -6,7 +6,6 @@ import { supabase } from '../lib/supabase'
 const statusOptions = [
   'new',
   'contacted',
-  'booked',
   'follow_up_needed',
   'lost',
   'archived'
@@ -19,10 +18,6 @@ function formatStatus(status) {
 function formatDate(value) {
   if (!value) return '—'
   return new Date(value).toLocaleString()
-}
-
-function todayISO() {
-  return new Date().toISOString().split('T')[0]
 }
 
 function normalizeBookingTime(value) {
@@ -94,13 +89,15 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
   const [status, setStatus] = useState('new')
   const [adminNotes, setAdminNotes] = useState('')
   const [converting, setConverting] = useState(false)
+  const [schedulingLead, setSchedulingLead] = useState(null)
+  const [appointmentDate, setAppointmentDate] = useState('')
+  const [appointmentTime, setAppointmentTime] = useState('')
   const [deleting, setDeleting] = useState(false)
 
   const stats = useMemo(() => {
     return {
       total: leads.length,
       newLeads: leads.filter((lead) => (lead.status || 'new') === 'new').length,
-      booked: leads.filter((lead) => lead.status === 'booked').length,
       followUp: leads.filter((lead) => lead.status === 'follow_up_needed').length
     }
   }, [leads])
@@ -180,7 +177,16 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
     await onSaved?.()
   }
 
-  async function convertToAppointment(lead = selectedLead) {
+  function chooseSlot(lead) {
+    setError('')
+    setAppointmentDate('')
+    setAppointmentTime('')
+    setSchedulingLead(lead)
+  }
+
+  async function convertToAppointment(event) {
+    event.preventDefault()
+    const lead = schedulingLead
     if (!lead) return
 
     setConverting(true)
@@ -206,13 +212,11 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
       lead.photo_urls?.length ? `Photo URLs: ${normalizeArray(lead.photo_urls).join(' | ')}` : ''
     ].filter(Boolean).join('\n\n')
 
-    const appointmentDate = todayISO()
-    const appointmentTime = '09:00'
 
     try {
       const alreadyBooked = await isSlotAlreadyBooked(appointmentDate, appointmentTime)
       if (alreadyBooked) {
-        setError('9:00 AM is already booked today. Create the appointment manually for another available time.')
+        setError('That time is already booked. Choose another time.')
         setConverting(false)
         return
       }
@@ -223,7 +227,7 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
     }
 
     const { error: conversionError } = await supabase.rpc('cr8_convert_estimate', {
-      p_id: lead.id, p_day: appointmentDate, p_notes: appointmentNotes
+      p_id: lead.id, p_day: appointmentDate, p_time: appointmentTime, p_notes: appointmentNotes
     })
     if (conversionError) {
       setError(conversionError.message)
@@ -232,6 +236,7 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
     }
 
     setConverting(false)
+    setSchedulingLead(null)
     await onConverted?.()
     if (!onConverted) await onSaved?.()
     setSelectedLead(null)
@@ -248,11 +253,6 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
         <article className="stat-card blue">
           <span>Total Leads</span>
           <strong>{stats.total}</strong>
-        </article>
-
-        <article className="stat-card success">
-          <span>Booked</span>
-          <strong>{stats.booked}</strong>
         </article>
 
         <article className="stat-card warning">
@@ -351,13 +351,7 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
                     </button>
                   ) : null}
 
-                  {lead.status !== 'booked' ? (
-                    <button className="ghost-btn small" onClick={() => quickStatus(lead, 'booked')}>
-                      Mark Booked
-                    </button>
-                  ) : null}
-
-                  <button className="ghost-btn small" onClick={() => convertToAppointment(lead)} disabled={converting}>
+                  <button className="ghost-btn small" onClick={() => chooseSlot(lead)} disabled={converting}>
                     Convert to Appointment
                   </button>
                 </RecordActions>
@@ -367,7 +361,22 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
         </div>
       )}
 
-      {selectedLead ? (
+      {schedulingLead && <div className="modal-backdrop">
+        <form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="schedule-title" onSubmit={convertToAppointment}>
+          <h3 id="schedule-title">Schedule {schedulingLead.name || 'appointment'}</h3>
+          <label htmlFor="convert-date">Appointment date</label>
+          <input autoFocus required type="date" id="convert-date" value={appointmentDate} onChange={e => setAppointmentDate(e.target.value)} />
+          <label htmlFor="convert-time">Appointment time</label>
+          <input required type="time" id="convert-time" value={appointmentTime} onChange={e => setAppointmentTime(e.target.value)} />
+          {error && <p role="alert" className="error-box">{error}</p>}
+          <div className="modal-actions">
+            <button type="button" className="ghost-btn" disabled={converting} onClick={() => { setSchedulingLead(null); setError('') }}>Cancel</button>
+            <button className="primary-btn" disabled={converting}>{converting ? 'Scheduling…' : 'Schedule appointment'}</button>
+          </div>
+        </form>
+      </div>}
+
+      {selectedLead && !schedulingLead ? (
         <div className="modal-backdrop" onClick={() => setSelectedLead(null)}>
           <div className="modal-card modal-card-wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
@@ -482,6 +491,7 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
             <div className="estimate-ai-panel">
               <label htmlFor="estimate-status">Status</label>
               <select id="estimate-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                {status === 'booked' && <option value="booked">Booked (legacy)</option>}
                 {statusOptions.map((option) => (
                   <option key={option} value={option}>{formatStatus(option)}</option>
                 ))}
@@ -507,7 +517,7 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
               </div>
 
               <div className="estimate-modal-action-row primary-actions">
-                <button className="ghost-btn" onClick={() => convertToAppointment(selectedLead)} disabled={converting}>
+                <button className="ghost-btn" onClick={() => chooseSlot({ ...selectedLead, admin_notes: adminNotes })} disabled={converting}>
                   {converting ? 'Converting...' : 'Convert to Appointment'}
                 </button>
                 <button className="primary-btn" onClick={saveLead} disabled={saving}>
