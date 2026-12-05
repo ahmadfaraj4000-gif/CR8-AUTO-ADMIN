@@ -1,3 +1,4 @@
+import { finishRecordPhotoCleanup } from './lib/recordDeletion'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './lib/supabase'
 import Login from './components/Login'
@@ -245,6 +246,9 @@ export default function App() {
         setError(profileError.message)
       } else {
         setProfile(profileData)
+        if (profileData?.active && ['admin', 'owner'].includes(profileData.role?.toLowerCase())) {
+          finishRecordPhotoCleanup().catch(error => setError('Pending photo cleanup: ' + error.message))
+        }
       }
 
       await Promise.all([loadBookings(), loadApplications(), loadEstimateLeads(), loadCustomers()])
@@ -589,7 +593,7 @@ export default function App() {
 
     if (appointmentView === 'completed_archived') {
       rows = bookings.filter((b) =>
-        b.status === 'completed' || b.status === 'archived'
+        ['completed', 'archived', 'cancelled'].includes(b.status)
       )
     }
 
@@ -743,6 +747,8 @@ export default function App() {
     }
   }, [bookings, activeBookings])
 
+  const canDeleteRecords = Boolean(profile?.active && ['admin', 'owner'].includes(profile.role?.toLowerCase()))
+
   if (loading) {
     return <div className="loading-screen">Loading CR8 Admin Portal...</div>
   }
@@ -765,7 +771,10 @@ export default function App() {
           aria-expanded={!sidebarCollapsed}
           onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
         >
-          <span aria-hidden="true">{sidebarCollapsed ? '›' : '‹'}</span>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+            <rect x="2" y="3" width="16" height="14" rx="2" />
+            <path d="M7 3v14" />
+          </svg>
           <span className="collapse-label">Collapse menu</span>
         </button>
 
@@ -889,7 +898,7 @@ export default function App() {
                 Waiting / Follow Up
               </button>
               <button aria-pressed={appointmentView === 'completed_archived'} className={appointmentView === 'completed_archived' ? 'active' : ''} onClick={() => setAppointmentView('completed_archived')}>
-                Completed / Archived
+                Completed / Cancelled / Archived
               </button>
             </section>
 
@@ -992,6 +1001,7 @@ export default function App() {
 
         {activeTab === 'leads' ? (
           <EstimateLeads
+            canDelete={canDeleteRecords}
             leads={filteredEstimateLeads}
             onSaved={loadEstimateLeads}
             onConverted={handleEstimateConverted}
@@ -1001,6 +1011,7 @@ export default function App() {
       </main>
 
       <AppointmentModal
+        canDelete={canDeleteRecords}
         booking={selectedBooking}
         onClose={() => setSelectedBooking(null)}
         onSaved={loadBookings}

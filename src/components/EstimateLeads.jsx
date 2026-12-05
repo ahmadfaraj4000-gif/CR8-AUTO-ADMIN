@@ -1,3 +1,4 @@
+import { deleteRecord } from '../lib/recordDeletion'
 import RecordActions from './RecordActions'
 import { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -79,12 +80,6 @@ function smsLink(phone) {
   return `sms:${phone.replace(/[^\d+]/g, '')}`
 }
 
-function getEstimatePhotoPath(url) {
-  const marker = '/storage/v1/object/public/estimate-lead-photos/'
-  if (!url || !url.includes(marker)) return null
-  return decodeURIComponent(url.split(marker)[1] || '').split('?')[0]
-}
-
 function notesWithSubmissionDetails(lead) {
   const savedNotes = String(lead.admin_notes || '').trim()
   const vin = String(lead.vin || '').trim()
@@ -92,7 +87,7 @@ function notesWithSubmissionDetails(lead) {
   return [`VIN: ${vin}`, savedNotes].filter(Boolean).join('\n\n')
 }
 
-export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
+export default function EstimateLeads({ canDelete, leads = [], onSaved, onConverted }) {
   const [selectedLead, setSelectedLead] = useState(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -147,7 +142,7 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
     if (!selectedLead) return
 
     const confirmed = window.confirm(
-      'Delete this estimate lead permanently? This cannot be undone.'
+      `Permanently delete the estimate for ${selectedLead.name || 'this customer'} and its uploaded photos from Supabase?`
     )
 
     if (!confirmed) return
@@ -155,31 +150,12 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
     setDeleting(true)
     setError('')
 
-    const photoPaths = normalizeArray(selectedLead.photo_urls)
-      .map(getEstimatePhotoPath)
-      .filter(Boolean)
-
-    const { error } = await supabase
-      .from('estimate_leads')
-      .delete()
-      .eq('id', selectedLead.id)
-      .select('id')
-      .single()
-
-    if (error) {
+    try {
+      await deleteRecord('estimate', selectedLead.id)
+    } catch (error) {
       setError(error.message)
       setDeleting(false)
       return
-    }
-
-    if (photoPaths.length) {
-      const { error: photoError } = await supabase.storage
-        .from('estimate-lead-photos')
-        .remove(photoPaths)
-
-      if (photoError) {
-        window.alert(`The estimate lead was deleted, but its uploaded photos could not all be removed from Supabase Storage: ${photoError.message}`)
-      }
     }
 
     setDeleting(false)
@@ -246,38 +222,11 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
       return
     }
 
-    const { error: bookingError } = await supabase
-      .from('bookings')
-      .insert([
-        {
-          name: lead.name || 'Estimate Lead',
-          phone: lead.phone || '',
-          email: lead.email || '',
-          vehicle: lead.vehicle || '',
-          service: `Online Photo Estimate - ${lead.damage_area || lead.damage_type || 'Collision Review'}`,
-          appointment_date: appointmentDate,
-          appointment_time: appointmentTime,
-          notes: appointmentNotes,
-          status: 'new',
-          created_source: 'estimate_lead'
-        }
-      ])
-
-    if (bookingError) {
-      setError(bookingError.message)
-      setConverting(false)
-      return
-    }
-
-    const { error: leadError } = await supabase
-      .from('estimate_leads')
-      .delete()
-      .eq('id', lead.id)
-      .select('id')
-      .single()
-
-    if (leadError) {
-      setError(leadError.message)
+    const { error: conversionError } = await supabase.rpc('cr8_convert_estimate', {
+      p_id: lead.id, p_day: appointmentDate, p_notes: appointmentNotes
+    })
+    if (conversionError) {
+      setError(conversionError.message)
       setConverting(false)
       return
     }
@@ -531,8 +480,8 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
             )}
 
             <div className="estimate-ai-panel">
-              <label>Status</label>
-              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <label htmlFor="estimate-status">Status</label>
+              <select id="estimate-status" value={status} onChange={(e) => setStatus(e.target.value)}>
                 {statusOptions.map((option) => (
                   <option key={option} value={option}>{formatStatus(option)}</option>
                 ))}
@@ -551,9 +500,9 @@ export default function EstimateLeads({ leads = [], onSaved, onConverted }) {
 
             <div className="modal-actions estimate-modal-actions">
               <div className="estimate-modal-action-row secondary-actions">
-                <button className="delete-btn" onClick={deleteLead} disabled={deleting || saving || converting}>
+                {canDelete && (<button className="delete-btn" onClick={deleteLead} disabled={deleting || saving || converting}>
                   {deleting ? 'Deleting...' : 'Delete permanently'}
-                </button>
+                </button>)}
                 <button className="ghost-btn" onClick={() => setSelectedLead(null)}>Cancel</button>
               </div>
 

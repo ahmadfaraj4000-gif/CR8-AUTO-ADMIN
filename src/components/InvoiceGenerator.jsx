@@ -313,17 +313,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
       {store.error ? <div className="invoice-error no-print" role="alert"><p>{store.error}</p><button className="ghost-btn small" onClick={store.refresh}>Retry shared storage</button>{store.error.includes(`Invoice ${record.invoice.invoiceNumber} changed on another device`) ? <button className="ghost-btn small" onClick={openSharedVersion}>Open shared version and keep my copy</button> : null}</div> : null}
       {notice ? <p className="invoice-notice no-print" role="status">{notice}</p> : null}
       <section className="invoice-history no-print" aria-label="Saved invoice history">
-        <div className="invoice-section-title-row">
-          <h3>Invoice History</h3>
-          <details className="history-tools">
-            <summary>History tools</summary>
-            <div className="invoice-mini-actions">
-              <button className="ghost-btn small" onClick={store.refresh}>Refresh history</button>
-              <button className="ghost-btn small" onClick={() => { try { downloadBackup() } catch (error) { store.setError(error.message) } }}>Export backup</button>
-              <label className="ghost-btn small invoice-import">Import backup<input type="file" accept=".json,application/json" onChange={importBackup} /></label>
-            </div>
-          </details>
-        </div>
+        <h3>Invoice History</h3>
         <div className="invoice-history-filters">
           <label>Search invoices<input placeholder="Customer, vehicle, VIN, or invoice number" value={historySearch} onChange={e => setHistorySearch(e.target.value)} /></label>
           <label>Show<select value={historyFilter} onChange={e => setHistoryFilter(e.target.value)}><option value="all">All documents</option><option value="partial">Partially paid invoices</option><option value="vehicle">This customer and vehicle</option></select></label>
@@ -339,6 +329,11 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
           }) : <p className="muted">No saved invoices match this selection. Old customer records did not include invoice charges or payments.</p>}
         </div>
         <button className="ghost-btn small" onClick={() => startNewInvoice({ customerName: invoice.customerName, customerPhone: invoice.customerPhone, customerEmail: invoice.customerEmail, customerAddress: invoice.customerAddress, vehicle: invoice.vehicle, vin: invoice.vin, mileage: invoice.mileage, plate: invoice.plate })}>New {documentLabel.toLowerCase()} for this customer and vehicle</button>
+        <div className="history-tools" role="group" aria-label="History tools">
+          <button className="ghost-btn small" onClick={store.refresh}>Refresh history</button>
+          <button className="ghost-btn small" onClick={() => { try { downloadBackup() } catch (error) { store.setError(error.message) } }}>Export backup</button>
+          <label className="ghost-btn small invoice-import">Import backup<input type="file" accept=".json,application/json" onChange={importBackup} /></label>
+        </div>
       </section>
 
       <div className="invoice-workspace">

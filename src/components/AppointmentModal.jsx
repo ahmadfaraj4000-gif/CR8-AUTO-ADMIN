@@ -1,3 +1,4 @@
+import { deleteRecord } from '../lib/recordDeletion'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
@@ -16,7 +17,7 @@ function formatStatus(status) {
   return (status || 'new').replaceAll('_', ' ')
 }
 
-export default function AppointmentModal({ booking, onClose, onSaved }) {
+export default function AppointmentModal({ canDelete, booking, onClose, onSaved }) {
   const [status, setStatus] = useState('new')
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
@@ -104,7 +105,7 @@ export default function AppointmentModal({ booking, onClose, onSaved }) {
 
   async function handleDelete() {
     const confirmed = window.confirm(
-      'Delete this appointment/request permanently? This cannot be undone.'
+      `Permanently delete the appointment for ${booking.name || 'this customer'} and its uploaded photos from Supabase?`
     )
 
     if (!confirmed) return
@@ -112,14 +113,9 @@ export default function AppointmentModal({ booking, onClose, onSaved }) {
     setDeleting(true)
     setError('')
 
-    const { error } = await supabase
-      .from('bookings')
-      .delete()
-      .eq('id', booking.id)
-      .select('id')
-      .single()
-
-    if (error) {
+    try {
+      await deleteRecord('appointment', booking.id)
+    } catch (error) {
       setError(error.message)
       setDeleting(false)
       return
@@ -252,8 +248,8 @@ export default function AppointmentModal({ booking, onClose, onSaved }) {
           </div>
         </div>
 
-        <label>Status</label>
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+        <label htmlFor="appointment-status">Status</label>
+        <select id="appointment-status" value={status} onChange={(e) => setStatus(e.target.value)}>
           {statusOptions.map((item) => (
             <option key={item} value={item}>
               {item.replaceAll('_', ' ')}
@@ -272,9 +268,9 @@ export default function AppointmentModal({ booking, onClose, onSaved }) {
         {error ? <div className="error-box">{error}</div> : null}
 
         <div className="modal-actions">
-          <button className="delete-btn" onClick={handleDelete} disabled={deleting || saving}>
+          {canDelete && (<button className="delete-btn" onClick={handleDelete} disabled={deleting || saving}>
             {deleting ? 'Deleting...' : 'Delete permanently'}
-          </button>
+          </button>)}
           <button className="ghost-btn" onClick={onClose}>Cancel</button>
           <button className="primary-btn" onClick={handleSave} disabled={saving}>
             {saving ? 'Saving...' : 'Save changes'}

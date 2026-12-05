@@ -56,6 +56,8 @@ export default function CalendarView({ bookings, onSelect }) {
         plugins={[dayGridPlugin, interactionPlugin]}
         initialView="dayGridMonth"
         height="auto"
+        buttonIcons={false}
+        buttonText={{ prev: 'Prev', next: 'Next', today: 'Today' }}
         headerToolbar={{
           left: 'prev,next today',
           center: 'title',
