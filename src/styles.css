@@ -3667,3 +3667,31 @@ body .delete-btn:hover { background: #f9eaed !important; }
   .command-main .command-date { width: fit-content !important; }
   .view-tabs button { padding: 6px 8px; }
 }
+
+.shop-schedule { min-width: 0; align-self: start; overflow: hidden; border: 1px solid #d9d9d4; border-radius: 14px; background: white; }
+.schedule-toolbar, .schedule-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.schedule-toolbar { padding: 16px 20px; justify-content: space-between; gap: 10px; }
+.schedule-toolbar h2 { margin: 0; font-size: clamp(20px, 2vw, 26px); color: #222; }
+.schedule-controls button, .schedule-more { cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; color: #343534; background: white; }
+.schedule-controls button { border: 1px solid #d5d6d2; border-radius: 999px; min-height: 40px; padding: 6px 14px; }
+.schedule-controls button:hover, .schedule-more:hover { background: #efefec; }
+.schedule-scroll { overflow-x: auto; }
+.schedule-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); min-width: 840px; }
+.schedule-weekday { padding: 8px; background: #f6f6f3; border-block: 1px solid #deded9; color: #515351; font-size: 12px; font-weight: 650; }
+.schedule-day { min-width: 0; min-height: 94px; padding: 5px; border-right: 1px solid #e2e2dd; border-bottom: 1px solid #e2e2dd; }
+.schedule-day:nth-child(7n) { border-right: 0; }
+.schedule-day[data-outside="true"] { background: #f7f7f5; }
+.schedule-day time { display: inline-grid; place-items: center; min-width: 24px; height: 24px; color: #353635; font-size: 13px; font-weight: 650; }
+.schedule-day[data-outside="true"] time { color: #656763; }
+.schedule-day time[aria-current="date"] { color: white; background: #292929; border-radius: 50%; }
+.schedule-entry { display: grid; width: 100%; min-width: 0; margin-top: 3px; padding: 4px 7px; border: 1px solid #dedfdb; border-left: 3px solid #b22539; border-radius: 5px; background: #faf9f7; color: #232522; text-align: left; cursor: pointer; font: inherit; line-height: 1.25; }
+.schedule-entry strong, .schedule-entry span { overflow-wrap: anywhere; }
+.schedule-entry strong { font-size: 13px; font-weight: 650; }
+.schedule-entry span { font-size: 12px; color: #535651; font-variant-numeric: tabular-nums; }
+.schedule-entry[data-status="confirmed"], .schedule-entry[data-status="completed"] { border-left-color: #41745a; background: #f0f5f1; }
+.schedule-entry[data-status="contacted"], .schedule-entry[data-status="car_in_shop"] { border-left-color: #507591; background: #f1f5f7; }
+.schedule-entry[data-status="waiting_on_parts"], .schedule-entry[data-status="follow_up_needed"] { border-left-color: #a47b37; background: #faf6ed; }
+.schedule-entry[data-status="cancelled"] { border-left-color: #777; background: #f2f2f1; }
+.schedule-entry:hover, .schedule-entry:focus-visible { border-color: #555; }
+.schedule-more { margin-top: 3px; border: 0; border-radius: 4px; padding: 5px 7px; font-size: 12px; }
+@media (pointer: coarse) { .schedule-entry, .schedule-more { min-height: 44px; } }

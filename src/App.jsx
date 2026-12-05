@@ -43,6 +43,29 @@ function NavIcon({ name }) {
   return <svg {...common}><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/><path d="M18.5 10h.01"/></svg>
 }
 
+function searchBookings(rows, query) {
+  const term = query.trim().toLowerCase()
+  if (!term) return rows
+
+  return rows.filter((booking) =>
+      [
+        booking.name,
+        booking.phone,
+        booking.vehicle,
+        booking.service,
+        booking.appointment_date,
+        booking.appointment_time,
+        booking.dropoff_date,
+        booking.pickup_date,
+        booking.status
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(term)
+    )
+}
+
 function formatRole(role) {
   return (role || 'viewer').replaceAll('_', ' ')
 }
@@ -567,7 +590,6 @@ export default function App() {
   )
 
   const filteredBookings = useMemo(() => {
-    const term = search.trim().toLowerCase()
     let rows = activeBookings
 
     if (appointmentView === 'new_requests') {
@@ -597,25 +619,7 @@ export default function App() {
       )
     }
 
-    if (!term) return rows
-
-    return rows.filter((booking) =>
-      [
-        booking.name,
-        booking.phone,
-        booking.vehicle,
-        booking.service,
-        booking.appointment_date,
-        booking.appointment_time,
-        booking.dropoff_date,
-        booking.pickup_date,
-        booking.status
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(term)
-    )
+    return searchBookings(rows, search)
   }, [bookings, activeBookings, appointmentView, search])
 
   const filteredApplications = useMemo(() => {
@@ -913,7 +917,7 @@ export default function App() {
         ) : null}
 
         {activeTab === 'calendar' ? (
-          <CalendarView bookings={activeBookings} onSelect={setSelectedBooking} />
+          <CalendarView bookings={searchBookings(activeBookings, search)} onSelect={setSelectedBooking} />
         ) : null}
 
         {activeTab === 'applications' ? (
