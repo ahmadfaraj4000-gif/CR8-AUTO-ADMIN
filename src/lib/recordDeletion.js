@@ -22,3 +22,11 @@ export async function deleteRecord(kind, id) {
     throw new Error('The record was deleted. Photo cleanup is queued. Retry deletion or reopen the portal to finish. ' + error.message)
   }
 }
+
+export async function removeAppointments(ids, pastOnly = true) {
+  const { data, error } = await supabase.rpc('cr8_remove_appointments', {
+    p_ids: ids, p_past_only: pastOnly
+  })
+  if (error) throw error
+  return data
+}

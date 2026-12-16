@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { removeAppointments, finishRecordPhotoCleanup } from '../lib/recordDeletion'
 import { appointmentStage } from '../lib/appointmentStage'
 function phoneLink(phone) {
   if (!phone) return null
@@ -12,15 +14,42 @@ function smsLink(phone) {
 }
 
 export default function AppointmentList({
-  bookings,
+  bookings, cleanup, onRemoved,
   onSelect,
   onDroppedOff,
   onPickedUp
 }) {
+  const [checked, setChecked] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const selected = bookings.filter(b => checked.includes(b.id))
+
+  async function removeSelected() {
+    if (!selected.length || busy) return
+    if (!window.confirm(`Permanently delete ${selected.length} selected past appointment(s) and their uploaded photos? Customer contact and vehicle information will be kept. This cannot be undone.`)) return
+    setBusy(true)
+    setNotice('')
+    try {
+      const count = await removeAppointments(selected.map(b => b.id))
+      setChecked([])
+      await onRemoved()
+      setNotice(`Removed ${count} appointment(s). Customer information was kept.`)
+      try {
+        await finishRecordPhotoCleanup()
+      } catch {
+        setNotice('Appointments removed. Photo cleanup is queued for the next portal visit.')
+      }
+    } catch (error) {
+      setNotice(error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (bookings.length === 0) {
     return (
       <div className="empty-command-card">
-        <h3>No appointments here.</h3>
+        <h3>{notice || "No appointments here."}</h3>
         <p>This view is clean. Check another tab or add a new appointment.</p>
       </div>
     )
@@ -28,12 +57,25 @@ export default function AppointmentList({
 
   return (
     <div className="command-list">
+      {cleanup && <div className="past-tools">
+        <label><input type="checkbox" disabled={busy} checked={selected.length === bookings.length}
+          onChange={event => setChecked(event.target.checked ? bookings.map(b => b.id) : [])} /> Select all shown ({bookings.length})</label>
+        <button className="delete-btn" disabled={!selected.length || busy} onClick={removeSelected}>
+          {busy ? 'Deleting…' : `Delete selected (${selected.length})`}
+        </button>
+        <span>Customer contact and vehicle information will be kept.</span>
+      </div>}
+      {notice && <p role="status">{notice}</p>}
       {bookings.map((booking) => {
         const stage = appointmentStage(booking)
 
         return (
           <article key={booking.id} className={`command-card status-border-${booking.status || 'new'}`}>
             <div className="command-main">
+              {cleanup && <input type="checkbox" className="past-select" disabled={busy}
+                aria-label={`Select ${booking.name} on ${booking.appointment_date} at ${booking.appointment_time}`}
+                checked={checked.includes(booking.id)}
+                onChange={event => setChecked(event.target.checked ? [...checked, booking.id] : checked.filter(id => id !== booking.id))} />}
               <div className="command-date">
                 <strong>{booking.appointment_date || 'No appt date'}</strong>
                 <span>{booking.appointment_time || 'No time'}</span>

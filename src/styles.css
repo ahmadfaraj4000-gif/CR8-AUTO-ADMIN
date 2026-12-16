@@ -3703,3 +3703,17 @@ body .delete-btn:hover { background: #f9eaed !important; }
 }
 .coupon-tools {display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:18px 0}
 .coupon-tools .search-input {max-width:100%}
+.past-tools,.lead-tools {display:flex; align-items:center; flex-wrap:wrap; gap:12px}
+.past-tools {background:white; padding:16px; border-radius:12px}
+.past-tools label {display:flex;gap:10px;align-items:center}
+.past-tools span {font-size:14px;color:#575757}
+.past-tools input,.command-main .past-select {width:20px;height:20px;flex:none;accent-color:#bd1e29}
+.command-main:has(.past-select) {position:relative;padding-left:34px}
+.command-main .past-select {position:absolute;left:0;top:8px}
+.lead-tools {justify-content:flex-end}
+.estimate-leads-module .view-tabs {display:flex;gap:10px}
+@media(max-width:900px) {
+  .lead-tools {justify-content:flex-start}
+  .lead-tools .record-actions {flex:1 1 240px}
+  .view-tabs[aria-label="Filter appointments"] {grid-template-columns:repeat(3,minmax(0,1fr))}
+}

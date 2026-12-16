@@ -1,3 +1,4 @@
+import { restoredStatus } from '../lib/recordViews'
 import { deleteRecord } from '../lib/recordDeletion'
 import RecordActions from './RecordActions'
 import { useMemo, useState } from 'react'
@@ -82,7 +83,11 @@ function notesWithSubmissionDetails(lead) {
   return [`VIN: ${vin}`, savedNotes].filter(Boolean).join('\n\n')
 }
 
-export default function EstimateLeads({ canDelete, leads = [], onSaved, onConverted }) {
+export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved, onConverted }) {
+  const [archive, setArchive] = useState(false)
+  const [updating, setUpdating] = useState(null)
+  const leads = useMemo(() => allLeads.filter(lead => (lead.status === 'archived') === archive), [allLeads, archive])
+  const archivedCount = allLeads.filter(lead => lead.status === 'archived').length
   const [selectedLead, setSelectedLead] = useState(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -161,6 +166,8 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
   }
 
   async function quickStatus(lead, nextStatus) {
+    setUpdating(lead.id)
+    setError('')
     const { error } = await supabase
       .from('estimate_leads')
       .update({
@@ -168,6 +175,8 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
         updated_at: new Date().toISOString()
       })
       .eq('id', lead.id)
+      .select('id').single()
+    setUpdating(null)
 
     if (error) {
       setError(error.message)
@@ -244,7 +253,15 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
 
   return (
     <section className="estimate-leads-module">
-      <section className="stats-grid stats-grid-owner">
+      <section className="view-tabs" aria-label="Filter estimate leads">
+        {[false, true].map(value => (
+          <button key={String(value)} className={archive === value ? 'active' : ''} aria-pressed={archive === value}
+            onClick={() => { setArchive(value); setError('') }}>
+            {value ? `Archived (${archivedCount})` : `Active (${allLeads.length - archivedCount})`}
+          </button>
+        ))}
+      </section>
+      {!archive && <section className="stats-grid stats-grid-owner">
         <article className="stat-card urgent">
           <span>New Estimate Leads</span>
           <strong>{stats.newLeads}</strong>
@@ -259,14 +276,13 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
           <span>Follow Up</span>
           <strong>{stats.followUp}</strong>
         </article>
-      </section>
+      </section>}
 
       {error ? <div className="error-box">{error}</div> : null}
 
       {leads.length === 0 ? (
         <div className="empty-command-card">
-          <h3>No estimate leads yet.</h3>
-          <p>New photo estimate submissions will show here once the homepage form is connected.</p>
+          <h3>{archive ? 'No archived estimates found.' : 'No active estimates found.'}</h3>
         </div>
       ) : (
         <div className="command-list">
@@ -341,11 +357,16 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
                   </div>
                 </div>
 
+                <div className="lead-tools">
+                  <button className="ghost-btn small" disabled={updating !== null}
+                    onClick={() => quickStatus(lead, archive ? restoredStatus(lead) : 'archived')}>
+                    {updating === lead.id ? 'Saving…' : archive ? 'Restore' : 'Archive'}
+                  </button>
                 <RecordActions label="Review estimate" onOpen={() => openLead(lead)}>
                   {lead.phone ? <a className="ghost-btn small" href={phoneLink(lead.phone)}>Call</a> : null}
                   {lead.phone ? <a className="ghost-btn small" href={smsLink(lead.phone)}>Text</a> : null}
 
-                  {lead.status !== 'contacted' ? (
+                  {!archive && lead.status !== 'contacted' ? (
                     <button className="ghost-btn small" onClick={() => quickStatus(lead, 'contacted')}>
                       Mark Contacted
                     </button>
@@ -355,6 +376,7 @@ export default function EstimateLeads({ canDelete, leads = [], onSaved, onConver
                     Convert to Appointment
                   </button>
                 </RecordActions>
+                </div>
               </article>
             )
           })}

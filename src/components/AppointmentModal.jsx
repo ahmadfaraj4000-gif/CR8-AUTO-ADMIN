@@ -1,10 +1,10 @@
-import { deleteRecord } from '../lib/recordDeletion'
+import { removeAppointments, finishRecordPhotoCleanup } from '../lib/recordDeletion'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 import { appointmentStage } from '../lib/appointmentStage'
 
-export default function AppointmentModal({ canDelete, booking, onClose, onSaved }) {
+export default function AppointmentModal({ canDelete, booking, onClose, onSaved, onRemoved }) {
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -89,7 +89,7 @@ export default function AppointmentModal({ canDelete, booking, onClose, onSaved 
 
   async function handleDelete() {
     const confirmed = window.confirm(
-      `Permanently delete the appointment for ${booking.name || 'this customer'} and its uploaded photos from Supabase?`
+      `Permanently delete the appointment for ${booking.name || 'this customer'} on ${booking.appointment_date} and its uploaded photos? Customer contact and vehicle information will be kept.`
     )
 
     if (!confirmed) return
@@ -98,15 +98,20 @@ export default function AppointmentModal({ canDelete, booking, onClose, onSaved 
     setError('')
 
     try {
-      await deleteRecord('appointment', booking.id)
+      await removeAppointments([booking.id], false)
     } catch (error) {
       setError(error.message)
       setDeleting(false)
       return
     }
 
+    await onRemoved()
+    try {
+      await finishRecordPhotoCleanup()
+    } catch {
+      window.alert('Appointment deleted. Photo cleanup is queued for the next portal visit.')
+    }
     setDeleting(false)
-    onSaved()
     onClose()
   }
 
@@ -244,7 +249,7 @@ export default function AppointmentModal({ canDelete, booking, onClose, onSaved 
 
         <div className="modal-actions">
           {canDelete && (<button className="delete-btn" onClick={handleDelete} disabled={deleting || saving}>
-            {deleting ? 'Deleting...' : 'Delete permanently'}
+            {deleting ? 'Deleting...' : 'Delete appointment only'}
           </button>)}
           <button className="ghost-btn" onClick={onClose}>Cancel</button>
           <button className="primary-btn" onClick={handleSave} disabled={saving}>

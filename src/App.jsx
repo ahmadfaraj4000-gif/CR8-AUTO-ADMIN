@@ -1,3 +1,4 @@
+import { isPastAppointment } from './lib/recordViews'
 import Coupons from './components/Coupons'
 import { appointmentStage } from './lib/appointmentStage'
 import { finishRecordPhotoCleanup } from './lib/recordDeletion'
@@ -561,7 +562,8 @@ export default function App() {
   )
 
   const filteredBookings = useMemo(() => {
-    const rows = appointmentView === 'All' ? bookings : bookings.filter(b => appointmentStage(b) === appointmentView)
+    const rows = appointmentView === 'Past' ? bookings.filter(b => isPastAppointment(b))
+      : appointmentView === 'All' ? bookings : bookings.filter(b => appointmentStage(b) === appointmentView)
     return searchBookings(rows, search)
   }, [bookings, appointmentView, search])
 
@@ -803,7 +805,7 @@ export default function App() {
         {activeTab === 'appointments' ? (
           <>
             <section className="view-tabs" aria-label="Filter appointments">
-              {['All', 'Scheduled', 'In shop', 'Picked up'].map(view => (
+              {['All', 'Scheduled', 'In shop', 'Picked up', 'Past'].map(view => (
                 <button key={view} aria-pressed={appointmentView === view}
                   className={appointmentView === view ? 'active' : ''} onClick={() => setAppointmentView(view)}>
                   {view}
@@ -812,6 +814,9 @@ export default function App() {
             </section>
 
             <AppointmentList
+              key={appointmentView + ':' + search}
+              cleanup={canDeleteRecords && appointmentView === 'Past'}
+              onRemoved={() => Promise.all([loadCustomers(), loadBookings()])}
               bookings={filteredBookings}
               onSelect={setSelectedBooking}
               onDroppedOff={markDroppedOff}
@@ -923,6 +928,7 @@ export default function App() {
       <AppointmentModal
         canDelete={canDeleteRecords}
         booking={selectedBooking}
+        onRemoved={() => Promise.all([loadCustomers(), loadBookings()])}
         onClose={() => setSelectedBooking(null)}
         onSaved={loadBookings}
       />
