@@ -1,3 +1,4 @@
+import FilterIcon from './FilterIcon'
 import { restoredStatus } from '../lib/recordViews'
 import { deleteRecord } from '../lib/recordDeletion'
 import RecordActions from './RecordActions'
@@ -257,6 +258,7 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
         {[false, true].map(value => (
           <button key={String(value)} data-priority={value ? 'secondary' : 'primary'} aria-pressed={archive === value}
             onClick={() => { setArchive(value); setError('') }}>
+            <FilterIcon name={value ? 'Archived' : 'Active'} />
             {value ? `Archived (${archivedCount})` : `Active (${allLeads.length - archivedCount})`}
           </button>
         ))}

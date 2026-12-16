@@ -1,3 +1,4 @@
+import FilterIcon from './components/FilterIcon'
 import { isPastAppointment } from './lib/recordViews'
 import Coupons from './components/Coupons'
 import { appointmentStage } from './lib/appointmentStage'
@@ -804,14 +805,14 @@ export default function App() {
 
         {activeTab === 'appointments' ? (
           <>
-            <section className="view-tabs" aria-label="Filter appointments">
+            <section className="view-tabs appointment-filters" aria-label="Filter appointments">
               {[
                 ['All', 'primary'], ['Scheduled', 'primary'],
                 ['In shop', 'secondary'], ['Picked up', 'secondary'], ['Past', 'tertiary']
               ].map(([view, priority]) => (
                 <button key={view} aria-pressed={appointmentView === view}
                   data-priority={priority} onClick={() => setAppointmentView(view)}>
-                  {view}
+                  <FilterIcon name={view} />{view}
                 </button>
               ))}
             </section>

@@ -3618,39 +3618,60 @@ body .delete-btn:hover { background: #f9eaed !important; }
   .lead-tools .record-actions {flex:1 1 240px}
 }
 
-/* Keep filter priority separate from the selected state. */
+/* Full-width filters. The selected shade stays visible after focus moves. */
 .view-tabs {
   display: flex;
-  flex-flow: row nowrap;
-  gap: clamp(4px, 1vw, 8px);
   width: 100%;
   min-width: 0;
-  overflow-x: auto;
-  padding: 3px 0;
+  gap: clamp(4px, 1vw, 10px);
+  container-type: inline-size;
 }
 .view-tabs button {
-  flex: 0 0 auto;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 10px;
+  --base: #f9e2e4;
+  --label: #9f1423;
+  --selected: #b51829;
+  display: inline-flex;
+  flex: 1 1 0;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
   min-height: 44px;
-  white-space: nowrap;
+  border: 0;
+  border-radius: 999px;
   font-family: inherit;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  background: #bf1e2e;
-  color: white;
+  text-decoration: none;
+  color: var(--label);
+  background: var(--base);
+  transition: background-color .15s, color .15s;
 }
-.view-tabs [data-priority="secondary"] {background: #343434}
-.view-tabs [data-priority="tertiary"] {background: #e4e4df; color: #424242}
-.view-tabs button[aria-pressed="true"] {text-decoration: underline 2px; text-underline-offset: 5px}
-.view-tabs button:hover {filter: brightness(.9)}
-.view-tabs button:focus-visible {outline: 2px solid currentColor; outline-offset: -4px}
-@media (max-width:600px) {
-  .view-tabs button {
-    flex: 1 0 auto;
-    padding-inline: clamp(4px, 1.5vw, 9px);
-    font-size: clamp(12px, 3.45vw, 14px);
+.view-tabs [data-priority="secondary"] {
+  --base: #e4e5e3;
+  --label: #30312f;
+  --selected: #30312f;
+}
+.view-tabs [data-priority="tertiary"] {
+  --base: #fff;
+  --label: #595b58;
+  --selected: #60635f;
+  box-shadow: inset 0 0 0 1px #d5d7d3;
+}
+.view-tabs button[aria-pressed="true"] {
+  background: var(--selected);
+  color: #fff;
+  box-shadow: none;
+}
+.view-tabs button:active {filter: brightness(.88)}
+.view-tabs button:focus-visible {outline: 2px solid #171717; outline-offset: 2px}
+@container (max-width: 660px) {
+  .appointment-filters button {
+    flex-basis: auto;
+    padding-inline: clamp(3px, 1.4cqw, 8px);
+    font-size: clamp(12px, 3.65cqw, 14px);
   }
+  .appointment-filters svg {display: none}
 }
