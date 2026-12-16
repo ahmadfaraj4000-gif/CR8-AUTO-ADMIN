@@ -3701,3 +3701,5 @@ body .delete-btn:hover { background: #f9eaed !important; }
 @media (min-width: 901px) {
   .sidebar-is-collapsed .nav-count { position: absolute; top: 1px; right: 1px; min-width: 15px; padding: 0 3px; font-size: 10px; line-height: 15px; }
 }
+.coupon-tools {display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:18px 0}
+.coupon-tools .search-input {max-width:100%}

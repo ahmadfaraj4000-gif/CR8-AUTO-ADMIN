@@ -1,3 +1,4 @@
+import Coupons from './components/Coupons'
 import { appointmentStage } from './lib/appointmentStage'
 import { finishRecordPhotoCleanup } from './lib/recordDeletion'
 import { useEffect, useMemo, useState } from 'react'
@@ -196,6 +197,7 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
   function selectTab(tab) {
+    if (tab === 'applications') loadApplications()
     setActiveTab(tab)
     setSearch('')
     setMobileNavOpen(false)
@@ -726,6 +728,9 @@ export default function App() {
             <button title="Applications" className={activeTab === 'applications' ? 'active' : ''} onClick={() => selectTab('applications')}>
               <span className="tab-icon" aria-hidden="true"><NavIcon name="applications" /></span><span className="tab-label">Applications</span>
             </button>
+            {canDeleteRecords && <button title="Coupons" className={activeTab === 'coupons' ? 'active' : ''} onClick={() => selectTab('coupons')}>
+              <span className="tab-icon" aria-hidden="true">$</span><span className="tab-label">Coupons</span>
+            </button>}
             <button title="Invoices" className={activeTab === 'invoices' ? 'active' : ''} onClick={() => selectTab('invoices')}>
               <span className="tab-icon" aria-hidden="true"><NavIcon name="invoices" /></span><span className="tab-label">Invoices</span>
             </button>
@@ -751,6 +756,7 @@ export default function App() {
         <header className="page-header">
           <div>
             <h1>
+              {activeTab === 'coupons' && 'Coupons'}
               {activeTab === 'appointments' && 'Appointments'}
               {activeTab === 'calendar' && 'Calendar'}
               {activeTab === 'applications' && 'Applications'}
@@ -760,7 +766,7 @@ export default function App() {
             </h1>
           </div>
 
-          {activeTab !== 'invoices' ? (
+          {activeTab !== 'coupons' && activeTab !== 'invoices' ? (
             <div className="header-actions">
               <input
                 className="search-input"
@@ -841,7 +847,7 @@ export default function App() {
                     <th>Contact</th>
                     <th>Experience</th>
                     <th>Start</th>
-                    <th>Message</th>
+                    <th>Details</th>
                     <th>Submitted</th>
                   </tr>
                 </thead>
@@ -877,7 +883,7 @@ export default function App() {
                         </td>
                         <td>{app.experience || '—'}</td>
                         <td>{app.start_date || '—'}</td>
-                        <td>{app.message || '—'}</td>
+                        <td><button className="secondary-btn">View application</button></td>
                         <td>{formatDate(app.created_at)}</td>
                       </tr>
                     ))
@@ -905,6 +911,7 @@ export default function App() {
           />
         ) : null}
 
+        {activeTab === 'coupons' && canDeleteRecords && <Coupons />}
       </main>
 
       <AppointmentModal
@@ -977,8 +984,8 @@ export default function App() {
             </div>
 
             <div className="placeholder-card">
-              <label>Applicant Message</label>
-              <p>{selectedApplication.message || 'No message provided.'}</p>
+              <label>Application details</label>
+              <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{selectedApplication.message || 'No message provided.'}</p>
             </div>
 
             <div className="modal-actions">
