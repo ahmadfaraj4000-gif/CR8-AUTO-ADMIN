@@ -3,6 +3,7 @@ create table if not exists cr8_internal.email_attempts (
   event_key text primary key,
   reserved_at timestamptz not null default clock_timestamp()
 );
+alter table cr8_internal.email_attempts enable row level security;
 revoke all on cr8_internal.email_attempts from public, anon, authenticated;
 
 -- Cap all three workflows together. Count attempts even on uncertain network outcomes.

@@ -16,6 +16,10 @@ import logo from './assets/logo-on-dark.png'
 const CUSTOMER_KEY = 'cr8CustomerDatabase'
 const DELETED_CUSTOMER_KEY = 'cr8DeletedCustomers'
 
+function spanishAnswer(application) {
+  return application.speaks_spanish == null ? 'Not recorded' : application.speaks_spanish ? 'Yes' : 'No'
+}
+
 function NavIcon({ name }) {
   const common = {
     viewBox: '0 0 24 24',
@@ -571,6 +575,7 @@ export default function App() {
         app.phone,
         app.email,
         app.job_type,
+        'Spanish: ' + spanishAnswer(app),
         app.experience,
         app.certifications,
         app.start_date,
@@ -875,6 +880,7 @@ export default function App() {
                         </td>
                         <td>
                           <div className="cell-title">{app.job_type || '—'}</div>
+                          <div className="cell-sub">Spanish: {spanishAnswer(app)}</div>
                           <div className="cell-sub">{app.certifications || 'No certifications listed'}</div>
                         </td>
                         <td>
@@ -962,6 +968,10 @@ export default function App() {
                 <strong>{selectedApplication.job_type || '—'}</strong>
               </div>
 
+              <div>
+                <label>Speaks Spanish</label>
+                <strong>{spanishAnswer(selectedApplication)}</strong>
+              </div>
               <div>
                 <label>Experience</label>
                 <strong>{selectedApplication.experience || '—'}</strong>
