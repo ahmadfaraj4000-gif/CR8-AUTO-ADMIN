@@ -255,7 +255,7 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
     <section className="estimate-leads-module">
       <section className="view-tabs" aria-label="Filter estimate leads">
         {[false, true].map(value => (
-          <button key={String(value)} className={archive === value ? 'active' : ''} aria-pressed={archive === value}
+          <button key={String(value)} data-priority={value ? 'secondary' : 'primary'} aria-pressed={archive === value}
             onClick={() => { setArchive(value); setError('') }}>
             {value ? `Archived (${archivedCount})` : `Active (${allLeads.length - archivedCount})`}
           </button>

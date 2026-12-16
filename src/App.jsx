@@ -805,9 +805,12 @@ export default function App() {
         {activeTab === 'appointments' ? (
           <>
             <section className="view-tabs" aria-label="Filter appointments">
-              {['All', 'Scheduled', 'In shop', 'Picked up', 'Past'].map(view => (
+              {[
+                ['All', 'primary'], ['Scheduled', 'primary'],
+                ['In shop', 'secondary'], ['Picked up', 'secondary'], ['Past', 'tertiary']
+              ].map(([view, priority]) => (
                 <button key={view} aria-pressed={appointmentView === view}
-                  className={appointmentView === view ? 'active' : ''} onClick={() => setAppointmentView(view)}>
+                  data-priority={priority} onClick={() => setAppointmentView(view)}>
                   {view}
                 </button>
               ))}

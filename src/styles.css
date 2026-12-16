@@ -778,28 +778,8 @@ code {
   font-size: .78rem;
 }
 
-.view-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 18px 0 20px;
-}
 
-.view-tabs button {
-  border: 1px solid rgba(255,255,255,.12);
-  background: rgba(255,255,255,.04);
-  color: #d8dee9;
-  padding: 10px 14px;
-  border-radius: 999px;
-  font-weight: 800;
-  cursor: pointer;
-}
 
-.view-tabs button.active {
-  background: #e11d1d;
-  color: white;
-  border-color: #e11d1d;
-}
 
 .command-list {
   display: grid;
@@ -997,36 +977,8 @@ code {
     justify-content: flex-start;
   }
 }
-/* ===== LOCK DASHBOARD FILTER BUTTON LAYOUT ===== */
-.view-tabs {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 24px 0 22px;
-  min-height: 58px;
-}
 
-/* ===== LOCK DASHBOARD FILTER BUTTON LAYOUT ===== */
-.view-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin: 24px 0 22px;
-  max-width: 760px;
-}
 
-.view-tabs button,
-.view-tabs button.active {
-  height: 46px;
-  width: 100%;
-  padding: 0 16px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  line-height: 1;
-}
 .header-btn {
   width: 320px; /* SAME as search bar */
   height: 46px;
@@ -2584,25 +2536,6 @@ code {
   border-color: #a92b2f !important;
 }
 
-.view-tabs {
-  max-width: 760px !important;
-  padding: 0 !important;
-  border-bottom: 1px solid #ced2cc !important;
-}
-.view-tabs button,
-.view-tabs button.active {
-  min-height: 46px !important;
-  background: #ffffff !important;
-  color: #4f544f !important;
-  border: 1px solid #ced2cc !important;
-  border-radius: 8px 8px 0 0 !important;
-}
-.view-tabs button.active {
-  background: #252825 !important;
-  color: #ffffff !important;
-  border-color: #252825 !important;
-  box-shadow: inset 0 -4px 0 #bf1e2e !important;
-}
 
 .stat-card,
 .stat-card.urgent,
@@ -2815,15 +2748,6 @@ body { background: var(--bg); color: var(--text); }
 .primary-btn,.header-btn { border-radius: 0; background: #c51d24; }
 .primary-btn:hover,.header-btn:hover { background: #a7141a; }
 
-.view-tabs { padding-bottom: 0; border-bottom: 1px solid #cfd2cd; }
-.view-tabs button {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #535753;
-  padding: 12px 16px;
-}
-.view-tabs button.active { background: #171817; color: #ffffff; border-bottom: 4px solid #cf2028; }
 
 thead th { color: #555a55; background: #f4f4f1; }
 tbody td { color: #222422; }
@@ -2889,7 +2813,6 @@ tbody td { color: #222422; }
 
 @media (max-width: 520px) {
   .stats-grid,.stats-grid-owner { grid-template-columns:1fr; }
-  .view-tabs { grid-template-columns:1fr 1fr; }
   .page-header h1 { font-size:clamp(1.75rem,9vw,2.35rem); }
   .auth-card { padding:26px 20px; }
 }
@@ -3066,23 +2989,7 @@ tbody td { color: #222422; }
     font-size: 1.5rem;
   }
 
-  .view-tabs {
-    display: grid;
-    width: 100%;
-    max-width: none;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin: 0;
-  }
 
-  .view-tabs button,
-  .view-tabs button.active {
-    height: auto;
-    min-height: 46px;
-    padding: 9px 10px;
-    white-space: normal;
-    line-height: 1.15;
-  }
 
   .command-list,
   .command-card,
@@ -3633,10 +3540,6 @@ body .delete-btn:hover { background: #f9eaed !important; }
   .stats-grid .stat-card { padding: 16px 18px; border: 1px solid var(--rule) !important; box-shadow: none; }
   .stat-card span { font-size: 14px; font-weight: 550; }
   .stat-card strong { font-size: 28px; line-height: 1.2; }
-  .view-tabs { width: 100%; margin: 0; max-width: none !important; gap: 4px; border-bottom: 0 !important; }
-  .view-tabs button,.view-tabs button.active { min-height: 44px !important; border: 0 !important; border-radius: 999px !important; background: transparent !important; font-size: 14px; font-weight: 600; }
-  .view-tabs button.active { background: #e7e7e2 !important; color: #171717 !important; box-shadow: none !important; }
-  .view-tabs button:hover { background: #eeeeea !important; }
   .command-list { gap: 10px; }
   .command-list .command-card { border: 1px solid var(--rule) !important; box-shadow: none !important; }
   .command-main .command-date { background: #f4f4f1 !important; border: 0 !important; border-radius: 8px; }
@@ -3665,7 +3568,6 @@ body .delete-btn:hover { background: #f9eaed !important; }
   .stats-grid.stats-grid-owner { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
   .stats-grid .stat-card { padding: 9px 12px; }
   .command-main .command-date { width: fit-content !important; }
-  .view-tabs button { padding: 6px 8px; }
 }
 
 .shop-schedule { min-width: 0; align-self: start; overflow: hidden; border: 1px solid #d9d9d4; border-radius: 14px; background: white; }
@@ -3711,9 +3613,44 @@ body .delete-btn:hover { background: #f9eaed !important; }
 .command-main:has(.past-select) {position:relative;padding-left:34px}
 .command-main .past-select {position:absolute;left:0;top:8px}
 .lead-tools {justify-content:flex-end}
-.estimate-leads-module .view-tabs {display:flex;gap:10px}
 @media(max-width:900px) {
   .lead-tools {justify-content:flex-start}
   .lead-tools .record-actions {flex:1 1 240px}
-  .view-tabs[aria-label="Filter appointments"] {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Keep filter priority separate from the selected state. */
+.view-tabs {
+  display: flex;
+  flex-flow: row nowrap;
+  gap: clamp(4px, 1vw, 8px);
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 3px 0;
+}
+.view-tabs button {
+  flex: 0 0 auto;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  min-height: 44px;
+  white-space: nowrap;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #bf1e2e;
+  color: white;
+}
+.view-tabs [data-priority="secondary"] {background: #343434}
+.view-tabs [data-priority="tertiary"] {background: #e4e4df; color: #424242}
+.view-tabs button[aria-pressed="true"] {text-decoration: underline 2px; text-underline-offset: 5px}
+.view-tabs button:hover {filter: brightness(.9)}
+.view-tabs button:focus-visible {outline: 2px solid currentColor; outline-offset: -4px}
+@media (max-width:600px) {
+  .view-tabs button {
+    flex: 1 0 auto;
+    padding-inline: clamp(4px, 1.5vw, 9px);
+    font-size: clamp(12px, 3.45vw, 14px);
+  }
 }
