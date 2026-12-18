@@ -1,3 +1,4 @@
+import { allRows, customerFromSubmission, vehicleName } from './lib/customerDirectory'
 import FilterIcon from './components/FilterIcon'
 import { isPastAppointment } from './lib/recordViews'
 import Coupons from './components/Coupons'
@@ -138,12 +139,12 @@ function normalizeCustomer(customer) {
     phone: customer.phone || '',
     email: customer.email || '',
     address: customer.address || '',
-    vehicle: customer.vehicle || '',
+    vehicle: vehicleName(customer),
     vehicle_year: customer.vehicle_year || '',
     vehicle_make: customer.vehicle_make || '',
     vehicle_model: customer.vehicle_model || '',
     vin: customer.vin || '',
-    mileage: customer.mileage || '',
+    mileage: customer.mileage ?? '',
     plate: customer.plate || '',
     source: customer.source || 'invoice',
     notes: customer.notes || '',
@@ -307,11 +308,11 @@ export default function App() {
   }, [session])
 
   async function loadBookings() {
-    const { data, error } = await supabase
+    const { data, error } = await allRows(supabase
       .from('bookings')
       .select('*')
       .order('appointment_date', { ascending: true })
-      .order('appointment_time', { ascending: true })
+      .order('appointment_time', { ascending: true }))
 
     if (error) {
       setError(error.message)
@@ -337,10 +338,10 @@ export default function App() {
 
 
   async function loadEstimateLeads() {
-    const { data, error } = await supabase
+    const { data, error } = await allRows(supabase
       .from('estimate_leads')
       .select('*')
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: false }))
 
     if (error) {
       setError(error.message)
@@ -351,10 +352,10 @@ export default function App() {
   }
 
   async function loadCustomers() {
-    const { data, error } = await supabase
+    const { data, error } = await allRows(supabase
       .from('customers')
       .select('*')
-      .order('updated_at', { ascending: false })
+      .order('updated_at', { ascending: false }))
 
     if (error) {
       setError(error.message)
@@ -623,63 +624,14 @@ export default function App() {
   }, [estimateLeads, search])
 
   const customers = useMemo(() => {
-    const bookingCustomers = bookings.map((booking) => ({
-      id: `booking-${booking.id}`,
-      sourceId: booking.id,
-      sourceTable: 'bookings',
-      name: booking.name || '',
-      phone: booking.phone || '',
-      email: booking.email || '',
-      vehicle: booking.vehicle || '',
-      source: 'appointment',
-      updatedAt: booking.updated_at || booking.created_at || booking.appointment_date
-    }))
-
-    const leadCustomers = estimateLeads.map((lead) => ({
-      id: `lead-${lead.id}`,
-      sourceId: lead.id,
-      sourceTable: 'estimate_leads',
-      name: lead.name || '',
-      phone: lead.phone || '',
-      email: lead.email || '',
-      address: lead.zip ? `ZIP ${lead.zip}` : '',
-      vehicle: lead.vehicle || '',
-      vehicle_year: lead.vehicle_year || '',
-      vehicle_make: lead.vehicle_make || '',
-      vehicle_model: lead.vehicle_model || '',
-      vin: lead.vin || '',
-      photo_urls: lead.photo_urls || [],
-      source: 'estimate lead',
-      updatedAt: lead.updated_at || lead.created_at
-    }))
+    const bookingCustomers = bookings.map(row => customerFromSubmission(row, true))
+    const leadCustomers = estimateLeads.map(row => customerFromSubmission(row))
 
     return [...supabaseCustomers, ...savedCustomers, ...bookingCustomers, ...leadCustomers]
       .map(normalizeCustomer)
       .filter((customer) => customerKey(customer))
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [bookings, estimateLeads, supabaseCustomers, savedCustomers])
-
-  const filteredCustomers = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    if (!term) return customers
-
-    return customers.filter((customer) => {
-      const searchable = [
-        customer.name,
-        customer.phone,
-        customer.email,
-        customer.address,
-        customer.vehicle,
-        customer.vin,
-        customer.plate
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-
-      return searchable.includes(term)
-    })
-  }, [customers, search])
 
   const newAppointments = bookings.filter(b => (b.status || 'new') === 'new').length
   const newEstimates = estimateLeads.filter(l => (l.status || 'new') === 'new').length
@@ -917,7 +869,7 @@ export default function App() {
         ) : null}
 
         {activeTab === 'customers' ? (
-          <CustomerDatabase customers={filteredCustomers} onDelete={deleteCustomer} />
+          <CustomerDatabase customers={customers} search={search} onDelete={deleteCustomer} />
         ) : null}
 
         {activeTab === 'leads' ? (

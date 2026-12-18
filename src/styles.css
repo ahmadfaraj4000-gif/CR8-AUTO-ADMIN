@@ -3778,3 +3778,40 @@ body .delete-btn:hover { background: #f9eaed !important; }
 .coupon-create .search-input { width: 100%; min-width: 0; }
 .coupon-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .coupon-badge { display: inline-block; padding: 6px 10px; margin: 5px 0; border-radius: 8px; background: #e7f4ed; color: #17563a; font-size: 14px; font-weight: 650; }
+
+.customer-lookup { min-width: 0; margin-bottom: 14px; }
+.customer-lookup input { min-width: 0; }
+.customer-results {
+  max-height: min(40dvh, 360px); overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--border); border-radius: 12px; margin-top: 6px;
+  padding: 0 14px; font-size: 14px; overflow-wrap: anywhere;
+}
+.customer-result-count {
+  position: sticky; top: 0; background: white; color: #575c57;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.customer-match { border-top: 1px solid var(--border); padding: 12px 0; }
+.customer-match small { display: block; font-size: 13px; font-weight: 400; color: #525752; margin-top: 4px; }
+.customer-match small:empty { display: none; }
+.customer-results button {
+  border: 0; color: #a51e2c; background: transparent; font-weight: 600;
+  font-size: 14px; min-height: 42px; padding: 6px 0; text-align: left;
+}
+.customer-match button { display: block; width: 100%; }
+.customer-match button:not(:last-child) {
+  background: #f5f5f2; padding: 10px 12px; border-radius: 8px;
+  margin-top: 8px; color: #191919; overflow-wrap: anywhere;
+}
+.customer-match button:hover { background: #f8eded; }
+@container invoice-tools (max-width: 820px) {
+  .document-current { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .document-controls { justify-content: space-between; }
+}
+@container invoice-tools (max-width: 530px) {
+  .document-controls { flex-direction: column; gap: 8px; }
+  .document-views, .document-outputs { width: 100%; }
+  .document-controls button { flex: 1 0 auto; }
+}
+@container invoice-tools (max-width: 300px) {
+  .document-outputs .ghost-btn, .document-outputs .primary-btn { font-size: 13px; padding-inline: 4px; }
+}

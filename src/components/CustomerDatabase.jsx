@@ -1,3 +1,4 @@
+import { groupCustomers, matchesCustomer } from '../lib/customerDirectory'
 import { useMemo } from 'react'
 
 function formatDate(value) {
@@ -5,79 +6,9 @@ function formatDate(value) {
   return new Date(value).toLocaleDateString()
 }
 
-function customerIdentityKey(customer) {
-  const name = String(customer.name || '').trim().toLowerCase()
-  const phone = String(customer.phone || '').trim().toLowerCase()
-  const email = String(customer.email || '').trim().toLowerCase()
-  const address = String(customer.address || '').trim().toLowerCase()
-
-  if (phone || email) return [name, phone, email].filter(Boolean).join('|')
-  return [name, address].filter(Boolean).join('|')
-}
-
-function vehicleKey(vehicle) {
-  return [vehicle.vehicle, vehicle.vin, vehicle.plate]
-    .map((value) => String(value || '').trim().toLowerCase())
-    .filter(Boolean)
-    .join('|')
-}
-
-function formatVehicle(vehicle) {
-  return vehicle.vehicle || [vehicle.vehicle_year, vehicle.vehicle_make, vehicle.vehicle_model].filter(Boolean).join(' ') || 'Unnamed vehicle'
-}
-
-function groupCustomers(customers) {
-  const groups = new Map()
-
-  customers.forEach((customer) => {
-    const key = customerIdentityKey(customer)
-    if (!key) return
-
-    const existing = groups.get(key) || {
-      ...customer,
-      id: key,
-      vehicles: [],
-      sources: new Set(),
-      masterRecords: []
-    }
-
-    existing.masterRecords.push(customer)
-    if (customer.source) existing.sources.add(customer.source)
-
-    if ((!existing.address && customer.address) || new Date(customer.updatedAt || 0) > new Date(existing.updatedAt || 0)) {
-      existing.name = customer.name || existing.name
-      existing.phone = customer.phone || existing.phone
-      existing.email = customer.email || existing.email
-      existing.address = customer.address || existing.address
-      existing.updatedAt = customer.updatedAt || existing.updatedAt
-    }
-
-    const vehicle = {
-      vehicle: customer.vehicle || '',
-      vehicle_year: customer.vehicle_year || '',
-      vehicle_make: customer.vehicle_make || '',
-      vehicle_model: customer.vehicle_model || '',
-      vin: customer.vin || '',
-      plate: customer.plate || ''
-    }
-
-    const keyForVehicle = vehicleKey(vehicle)
-    if (keyForVehicle && !existing.vehicles.some((savedVehicle) => vehicleKey(savedVehicle) === keyForVehicle)) {
-      existing.vehicles.push(vehicle)
-    }
-
-    groups.set(key, existing)
-  })
-
-  return [...groups.values()].map((customer) => ({
-    ...customer,
-    source: [...customer.sources].join(', ') || customer.source || 'invoice',
-    vehicles: customer.vehicles.sort((a, b) => formatVehicle(a).localeCompare(formatVehicle(b)))
-  }))
-}
-
-export default function CustomerDatabase({ customers = [], onDelete }) {
-  const masterCustomers = useMemo(() => groupCustomers(customers), [customers])
+export default function CustomerDatabase({ customers = [], search, onDelete }) {
+  const directory = useMemo(() => groupCustomers(customers), [customers])
+  const masterCustomers = directory.filter(c => matchesCustomer(c, search))
 
   return (
     <section className="customer-database">
@@ -127,10 +58,10 @@ export default function CustomerDatabase({ customers = [], onDelete }) {
                       {customer.vehicles.length === 0 ? (
                         <span className="cell-sub">No vehicles saved</span>
                       ) : (
-                        customer.vehicles.map((vehicle) => (
-                          <div className="customer-vehicle-chip" key={vehicleKey(vehicle)}>
-                            <strong>{formatVehicle(vehicle)}</strong>
-                            <span>{[vehicle.vin ? `VIN ${vehicle.vin}` : '', vehicle.plate ? `Plate ${vehicle.plate}` : ''].filter(Boolean).join(' · ') || 'No vehicle IDs saved'}</span>
+                        customer.vehicles.map((vehicle, index) => (
+                          <div className="customer-vehicle-chip" key={index}>
+                            <strong>{vehicle.vehicle || 'Vehicle'}</strong>
+                            <span>{[vehicle.vin ? `VIN ${vehicle.vin}` : '', vehicle.plate ? `Plate ${vehicle.plate}` : '', vehicle.mileage ? `${vehicle.mileage} mi` : ''].filter(Boolean).join(' · ') || 'No vehicle IDs saved'}</span>
                           </div>
                         ))
                       )}

@@ -1,3 +1,4 @@
+import { groupCustomers, matchesCustomer, documentCustomer } from '../lib/customerDirectory'
 import logo from '../assets/logo.png'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
@@ -30,27 +31,6 @@ function customerKey(customer) {
     .toLowerCase()
 }
 
-function customerIdentityKey(customer) {
-  const name = String(customer.customerName || customer.name || '').trim().toLowerCase()
-  const phone = String(customer.customerPhone || customer.phone || '').trim().toLowerCase()
-  const email = String(customer.customerEmail || customer.email || '').trim().toLowerCase()
-  const address = String(customer.customerAddress || customer.address || '').trim().toLowerCase()
-
-  if (phone || email) return [name, phone, email].filter(Boolean).join('|')
-  return [name, address].filter(Boolean).join('|')
-}
-
-function vehicleKey(vehicle) {
-  return [
-    vehicle.vehicle,
-    vehicle.vin,
-    vehicle.plate
-  ]
-    .map((value) => String(value || '').trim().toLowerCase())
-    .filter(Boolean)
-    .join('|')
-}
-
 function normalizeCustomer(customer) {
   return {
     id: customer.id || customerKey(customer) || crypto.randomUUID(),
@@ -65,10 +45,6 @@ function normalizeCustomer(customer) {
     source: customer.source || 'invoice',
     updatedAt: customer.updatedAt || new Date().toISOString()
   }
-}
-
-function formatVehicleTitle(vehicle) {
-  return vehicle.vehicle || [vehicle.vehicle_year, vehicle.vehicle_make, vehicle.vehicle_model].filter(Boolean).join(' ') || 'Unnamed vehicle'
 }
 
 function downloadBackup() {
@@ -89,8 +65,6 @@ export default function InvoiceGenerator(props) {
 
 function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   const [invoiceView, setInvoiceView] = useState('edit')
-  const [selectedCustomerId, setSelectedCustomerId] = useState('')
-  const [vehiclePickerCustomer, setVehiclePickerCustomer] = useState(null)
   const [historyFilter, setHistoryFilter] = useState('all')
   const [historySearch, setHistorySearch] = useState('')
   const [browsing, setBrowsing] = useState(false)
@@ -101,6 +75,9 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   const [payment, setPayment] = useState({ amount: '', date: todayISO(), method: 'Cash', reference: '', note: '' })
   const [voidId, setVoidId] = useState('')
   const [voidReason, setVoidReason] = useState('')
+  const emailField = useRef(null)
+  const [sending, setSending] = useState(false)
+  const [sentRevision, setSentRevision] = useState('')
   const [closing, setClosing] = useState(false)
   const { record, history, resume } = store
   const dashboard = !record
@@ -142,7 +119,6 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
       setInvoiceView('edit')
       setPayment({ amount: '', date: todayISO(), method: 'Cash', reference: '', note: '' })
       setVoidId('')
-      setSelectedCustomerId('')
       setNotice('')
       returnToDocument()
     }
@@ -173,55 +149,21 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
     } catch (error) { store.setError(error.message) }
   }
 
-  const customerOptions = useMemo(() => {
-    const seen = new Map()
+  const customerOptions = useMemo(() => groupCustomers([
+    ...customers, ...history.filter(saved => saved.id !== record?.id && (saved.invoice.customerName || saved.invoice.customerPhone || saved.invoice.customerEmail)).map(saved => normalizeCustomer({ ...saved.invoice, updatedAt: saved.updatedAt }))
+  ]), [customers, history, record?.id])
 
-    ;[...customers, ...history.map(saved => saved.invoice)].map(normalizeCustomer).forEach((customer) => {
-      const key = customerIdentityKey(customer)
-      if (!key) return
-
-      const existing = seen.get(key) || {
-        id: key,
-        name: customer.name,
-        phone: customer.phone,
-        email: customer.email,
-        address: customer.address,
-        updatedAt: customer.updatedAt,
-        vehicles: []
-      }
-
-      if ((!existing.address && customer.address) || new Date(customer.updatedAt) > new Date(existing.updatedAt || 0)) {
-        existing.name = customer.name || existing.name
-        existing.phone = customer.phone || existing.phone
-        existing.email = customer.email || existing.email
-        existing.address = customer.address || existing.address
-        existing.updatedAt = customer.updatedAt || existing.updatedAt
-      }
-
-      const vehicle = {
-        vehicle: customer.vehicle || '',
-        vin: customer.vin || '',
-        mileage: customer.mileage || '',
-        plate: customer.plate || '',
-        source: customer.source || 'invoice',
-        updatedAt: customer.updatedAt
-      }
-
-      const keyForVehicle = vehicleKey(vehicle)
-      if (keyForVehicle && !existing.vehicles.some((savedVehicle) => vehicleKey(savedVehicle) === keyForVehicle)) {
-        existing.vehicles.push(vehicle)
-      }
-
-      seen.set(key, existing)
-    })
-
-    return [...seen.values()]
-      .map((customer) => ({
-        ...customer,
-        vehicles: customer.vehicles.sort((a, b) => formatVehicleTitle(a).localeCompare(formatVehicleTitle(b)))
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name))
-  }, [customers, history])
+  function fillCustomer(customer, vehicle) {
+    const fields = documentCustomer(customer, vehicle)
+    if ((invoice.customerName || invoice.customerPhone || invoice.customerEmail || invoice.vehicle || invoice.vin) &&
+      !window.confirm('Replace the customer and vehicle on this document? Charges and payments will stay unchanged.')) return false
+    const saved = setInvoice(current => ({ ...current, ...fields }))
+    if (saved) {
+      setHistorySearch('')
+      setHistoryFilter('all')
+    }
+    return saved
+  }
 
   function updateInvoice(field, value) {
     setInvoice((current) => ({ ...current, [field]: value }))
@@ -263,11 +205,58 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
     }
   }
 
+  async function emailDocument() {
+    const recipient = (invoice.customerEmail || '').trim()
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(recipient)) {
+      setInvoiceView('edit')
+      window.requestAnimationFrame(() => {
+        emailField.current?.focus()
+        emailField.current?.reportValidity()
+      })
+      setNotice('Enter the customer’s email address before sending.')
+      return
+    }
+    if (!items.some(item => item.description?.trim() || Number(item.rate))) {
+      setNotice('Add a charge before emailing this document.')
+      return
+    }
+    const action = sentRevision === record.revision ? 'Send another copy of' : 'Email'
+    if (!window.confirm(`${action} ${documentLabel.toLowerCase()} ${invoice.invoiceNumber} to ${recipient}?\n\n${[invoice.customerName, invoice.vehicle].filter(Boolean).join(' · ')}\nTotal ${money(totals.total)}`)) return
+    setSending(true)
+    setNotice('')
+    try {
+      if (!(await store.sync(record))) return
+      const { data, error } = await supabase.functions.invoke('send-cr8-notifications', {
+        headers: { 'x-cr8-document': 'email' },
+        body: { id: record.id, revision: record.revision, recipient }
+      })
+      if (error) {
+        if ([401,403].includes(error.context?.status)) throw new Error('Sign in again to email documents.')
+        throw new Error('Email delivery could not be confirmed. Check before retrying.')
+      }
+      if (data?.status !== 'accepted') {
+        const problems = {
+          stale: 'This document changed. Refresh history and review it before sending.',
+          recipient: 'Check the saved customer email and try again.',
+          empty: 'Add a charge before sending.',
+          limit: 'The shop has reached its daily email limit. Try again later.',
+          duplicate: 'A send was already attempted for this version. Wait a minute before retrying.'
+        }
+        throw new Error(problems[data?.status] || 'Email delivery could not be confirmed. Check before retrying.')
+      }
+      setSentRevision(record.revision)
+      setNotice(`${documentLabel} submitted for delivery to ${recipient}.`)
+    } catch (error) {
+      store.setError(error.message)
+    } finally {
+      setSending(false)
+    }
+  }
+
   function startBlank(type) {
     store.show(blankDocument(type))
     setInvoiceView('edit')
     setPayment({ amount: '', date: todayISO(), method: 'Cash', reference: '', note: '' })
-    setSelectedCustomerId('')
     setVoidId('')
     setNotice('')
     setHistoryFilter('all')
@@ -280,46 +269,12 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
     next.documentType = documentType
     next.invoice = { ...next.invoice, ...context }
     if (store.change(next)) {
-      setSelectedCustomerId('')
-      setVehiclePickerCustomer(null)
       setInvoiceView('edit')
       setPayment({ amount: '', date: todayISO(), method: 'Cash', reference: '', note: '' })
       setVoidId('')
       setNotice('')
       returnToDocument()
     }
-  }
-
-  function selectCustomer(id) {
-    setSelectedCustomerId(id)
-    const customer = customerOptions.find((option) => option.id === id)
-    if (customer) setVehiclePickerCustomer(customer)
-  }
-
-  function customerContext(customer, vehicle = {}) {
-    return {
-      customerName: customer.name || '', customerPhone: customer.phone || '',
-      customerEmail: customer.email || '', customerAddress: customer.address || '',
-      vehicle: vehicle.vehicle || '', vin: vehicle.vin || '', mileage: vehicle.mileage || '', plate: vehicle.plate || ''
-    }
-  }
-
-  function selectVehicle(vehicle) {
-    const customer = vehiclePickerCustomer
-    const matches = matchingHistory(history, customer, vehicle)
-    if (matches.length && record.id) openInvoice(matches[0])
-    else startNewInvoice(customerContext(customer, vehicle))
-    setSelectedCustomerId(customer.id)
-    setVehiclePickerCustomer(null)
-    setHistoryFilter('vehicle')
-    setHistorySearch('')
-    if (!matches.length && record.id) setNotice('No saved invoice was found for this customer and vehicle. A new document has been started with no previous payments.')
-  }
-
-  function addNewVehicle() {
-    const customer = vehiclePickerCustomer
-    startNewInvoice(customerContext(customer))
-    setSelectedCustomerId(customer.id)
   }
 
   function recordPayment(event) {
@@ -349,7 +304,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   }
 
   return (
-    <section className="invoice-module" inert={closing ? '' : undefined} aria-busy={closing}>
+    <section className="invoice-module" inert={closing || sending ? '' : undefined} aria-busy={closing || sending}>
       <section ref={toolbar} tabIndex={-1} className="document-toolbar no-print" aria-label="Invoice and estimate controls"
         onKeyDown={event => { if (browsing && event.key === 'Escape') returnToDocument() }}>
         <div className={dashboard ? 'document-finder document-home' : 'document-finder'}>
@@ -432,6 +387,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
             </div>
             <div className="document-outputs">
               <button className="ghost-btn" disabled={!record.id || closing} onClick={saveAndClose}>{closing ? 'Saving…' : 'Save & Close'}</button>
+              <button className="ghost-btn" disabled={sending || closing} onClick={emailDocument}>{sending ? 'Sending…' : 'Email'}</button>
               <button className="primary-btn" disabled={!record.id || closing} onClick={() => { saveCustomer(); store.sync(); setInvoiceView('preview'); setTimeout(() => window.print(), 80) }}>Print</button>
             </div>
           </div>
@@ -472,19 +428,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
               <h3>Customer</h3>
               <button className="ghost-btn small" onClick={saveCustomer}>Save Customer</button>
             </div>
-            <div className="invoice-form-grid">
-              <label>
-                Existing Customer
-                <select value={selectedCustomerId} onChange={(e) => selectCustomer(e.target.value)}>
-                  <option value="">Select a customer...</option>
-                  {customerOptions.map((customer) => (
-                    <option key={customer.id} value={customer.id}>
-                      {[customer.name, customer.phone, `${customer.vehicles.length} vehicle${customer.vehicles.length === 1 ? '' : 's'}`].filter(Boolean).join(' - ')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <CustomerLookup key={record.id || 'new'} customers={customerOptions} onChoose={fillCustomer} />
             <div className="invoice-form-grid">
               <label>
                 Name
@@ -496,7 +440,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
               </label>
               <label>
                 Email
-                <input value={invoice.customerEmail} onChange={(e) => updateInvoice('customerEmail', e.target.value)} />
+                <input ref={emailField} type="email" value={invoice.customerEmail} onChange={(e) => updateInvoice('customerEmail', e.target.value)} />
               </label>
               <label>
                 Address
@@ -507,11 +451,6 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
 
           <div className="invoice-form-section">
             <h3>Vehicle</h3>
-            {selectedCustomerId ? (
-              <button className="ghost-btn small" onClick={() => setVehiclePickerCustomer(customerOptions.find((option) => option.id === selectedCustomerId) || null)}>
-                Choose Attached Vehicle
-              </button>
-            ) : null}
             <div className="invoice-form-grid">
               <label>
                 Vehicle
@@ -745,45 +684,42 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
         </article>
       </div>
 
-      {vehiclePickerCustomer ? (
-        <div className="vehicle-picker-backdrop no-print" role="presentation">
-          <div className="vehicle-picker-modal" role="dialog" aria-modal="true" aria-labelledby="vehicle-picker-title">
-            <div className="vehicle-picker-header">
-              <div>
-                <p className="eyebrow">Attached Vehicles</p>
-                <h3 id="vehicle-picker-title">{vehiclePickerCustomer.name || 'Selected customer'}</h3>
-                <p className="muted">Choose a saved vehicle or start a new vehicle for this customer.</p>
-              </div>
-              <button className="ghost-btn small" onClick={() => setVehiclePickerCustomer(null)}>Close</button>
-            </div>
-
-            <div className="vehicle-picker-actions">
-              <button className="primary-btn" onClick={addNewVehicle}>+ Add New Vehicle</button>
-            </div>
-
-            <div className="vehicle-picker-list">
-              {vehiclePickerCustomer.vehicles.length === 0 ? (
-                <div className="vehicle-picker-empty">No vehicles are attached to this customer yet.</div>
-              ) : (
-                vehiclePickerCustomer.vehicles.map((vehicle) => (
-                  <button
-                    className="vehicle-picker-card"
-                    key={vehicleKey(vehicle)}
-                    onClick={() => selectVehicle(vehicle)}
-                  >
-                    <span>{formatVehicleTitle(vehicle)}</span>
-                    <small>
-                      {[vehicle.vin ? `VIN ${vehicle.vin}` : '', vehicle.plate ? `Plate ${vehicle.plate}` : '', vehicle.mileage ? `${vehicle.mileage} mi` : ''].filter(Boolean).join(' - ') || 'No vehicle IDs saved'}
-                    </small>
-                  </button>
-                ))
-              )}
-            </div>
-
-          </div>
-        </div>
-      ) : null}
       </>}
     </section>
   )
+}
+
+function CustomerLookup({ customers, onChoose }) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const matches = open ? customers.filter(customer => matchesCustomer(customer, query)) : []
+  function choose(customer, vehicle) {
+    if (onChoose(customer, vehicle)) {
+      setOpen(false)
+      setQuery('')
+    }
+  }
+  return <div className="customer-lookup" onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}
+    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
+    <label>Find a customer
+      <input type="search" autoComplete="off" placeholder="Name, phone, email, vehicle, VIN or plate"
+        value={query} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
+        onChange={e => { setQuery(e.target.value); setOpen(true) }} />
+    </label>
+    {open && <div className="customer-results" onMouseDown={e => e.preventDefault()}>
+      <div className="customer-result-count"><span role="status">{matches.length} {matches.length === 1 ? 'match' : 'matches'}</span>
+        <button type="button" onClick={() => setOpen(false)}>Close</button></div>
+      {matches.slice(0,30).map(c => <div className="customer-match" key={c.id}>
+        <strong>{c.name || c.email || c.phone}</strong>
+        <small>{[c.phone, c.email, c.source].filter(Boolean).join(' · ')}</small>
+        {c.vehicles.map((v,i) => <button type="button" key={i} onClick={() => choose(c,v)}>
+          {v.vehicle || 'Use vehicle'}
+          <small>{[v.vin && 'VIN ' + v.vin, v.plate && 'Plate ' + v.plate, v.mileage && v.mileage + ' mi'].filter(Boolean).join(' · ')}</small>
+        </button>)}
+        <button type="button" onClick={() => choose(c)}>{c.vehicles.length ? 'Use contact with a new vehicle' : 'Use contact details'}</button>
+      </div>)}
+      {matches.length > 30 && <p>Showing the first 30. Type more to narrow the results.</p>}
+      {!matches.length && <p>No matching customers. Enter their details below.</p>}
+    </div>}
+  </div>
 }
