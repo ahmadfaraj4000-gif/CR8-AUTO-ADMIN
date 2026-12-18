@@ -1,3 +1,4 @@
+import { couponValue } from '../lib/couponValue'
 import { removeAppointments, finishRecordPhotoCleanup } from '../lib/recordDeletion'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -130,7 +131,7 @@ export default function AppointmentModal({ onViewEstimate, canDelete, booking, o
         </div>
 
         {booking.coupon_code && <div className="coupon-actions">
-          <strong className="coupon-badge">Coupon {booking.coupon_code} redeemed · Apply $250 off repairs</strong>
+          <strong className="coupon-badge">Coupon {booking.coupon_code} redeemed · Apply {couponValue(booking.coupon_type, booking.coupon_amount)} off repairs</strong>
           {booking.coupon_estimate_id && <button className="ghost-btn small" onClick={() => onViewEstimate(booking.coupon_estimate_id)}>View estimate</button>}
         </div>}
         <div className="detail-grid">

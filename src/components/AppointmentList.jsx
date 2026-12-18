@@ -1,3 +1,4 @@
+import { couponValue } from '../lib/couponValue'
 import { useState } from 'react'
 import { removeAppointments, finishRecordPhotoCleanup } from '../lib/recordDeletion'
 import { appointmentStage } from '../lib/appointmentStage'
@@ -90,7 +91,7 @@ export default function AppointmentList({
                   </span>
                 </div>
 
-                {booking.coupon_code && <span className="coupon-badge">$250 off · Coupon {booking.coupon_code}{booking.coupon_estimate_id && ' · Estimate linked'}</span>}
+                {booking.coupon_code && <span className="coupon-badge">{couponValue(booking.coupon_type, booking.coupon_amount)} off · Coupon {booking.coupon_code}{booking.coupon_estimate_id && ' · Estimate linked'}</span>}
                 <div className="command-subline">
                   <span>{booking.vehicle || 'Vehicle not listed'}</span>
                   <span>•</span>

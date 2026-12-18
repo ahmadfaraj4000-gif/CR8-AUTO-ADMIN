@@ -3815,3 +3815,15 @@ body .delete-btn:hover { background: #f9eaed !important; }
 @container invoice-tools (max-width: 300px) {
   .document-outputs .ghost-btn, .document-outputs .primary-btn { font-size: 13px; padding-inline: 4px; }
 }
+
+.coupon-default {
+  display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center;
+  gap: 12px; border-top: 1px solid var(--border); padding: 16px 0 6px; font-size: 14px;
+}
+.coupon-create select.search-input { appearance: auto; }
+.coupon-create .coupon-actions { flex-basis: 100%; }
+.coupon-create label:has(input[type=number]) { flex-basis: 140px; }
+@media (max-width: 580px) {
+  .coupon-create label, .coupon-create label:first-child { flex-basis: 100%; }
+  .coupon-create .coupon-actions button { flex: 1 0 auto; }
+}
