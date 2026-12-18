@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 
 import { appointmentStage } from '../lib/appointmentStage'
 
-export default function AppointmentModal({ canDelete, booking, onClose, onSaved, onRemoved }) {
+export default function AppointmentModal({ onViewEstimate, canDelete, booking, onClose, onSaved, onRemoved }) {
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -129,6 +129,10 @@ export default function AppointmentModal({ canDelete, booking, onClose, onSaved,
           <button className="ghost-btn" onClick={onClose}>Close</button>
         </div>
 
+        {booking.coupon_code && <div className="coupon-actions">
+          <strong className="coupon-badge">Coupon {booking.coupon_code} redeemed · Apply $250 off repairs</strong>
+          {booking.coupon_estimate_id && <button className="ghost-btn small" onClick={() => onViewEstimate(booking.coupon_estimate_id)}>View estimate</button>}
+        </div>}
         <div className="detail-grid">
           <div><strong>Phone:</strong> {booking.phone || '—'}</div>
           <div><strong>Email:</strong> {booking.email || '—'}</div>

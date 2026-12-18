@@ -85,18 +85,19 @@ function notesWithSubmissionDetails(lead) {
   return [`VIN: ${vin}`, savedNotes].filter(Boolean).join('\n\n')
 }
 
-export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved, onConverted }) {
-  const [archive, setArchive] = useState(false)
+export default function EstimateLeads({ initialLead, bookings = [], canDelete, leads: allLeads = [], onSaved, onConverted }) {
+  const [archive, setArchive] = useState(initialLead?.status === 'archived')
+  const linked = new Map(bookings.filter(b => b.coupon_estimate_id && !['cancelled', 'archived'].includes(b.status)).map(b => [b.coupon_estimate_id, b]))
   const [updating, setUpdating] = useState(null)
   const leads = useMemo(() => allLeads.filter(lead => (lead.status === 'archived') === archive), [allLeads, archive])
   const archivedCount = allLeads.filter(lead => lead.status === 'archived').length
   const [viewer, setViewer] = useState(null)
-  const [selectedLead, setSelectedLead] = useState(null)
+  const [selectedLead, setSelectedLead] = useState(initialLead || null)
   const selectedPhotos = normalizeArray(selectedLead?.photo_urls)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [status, setStatus] = useState('new')
-  const [adminNotes, setAdminNotes] = useState('')
+  const [status, setStatus] = useState(initialLead?.status || 'new')
+  const [adminNotes, setAdminNotes] = useState(() => initialLead ? notesWithSubmissionDetails(initialLead) : '')
   const [converting, setConverting] = useState(false)
   const [schedulingLead, setSchedulingLead] = useState(null)
   const [appointmentDate, setAppointmentDate] = useState('')
@@ -380,9 +381,10 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
                     </button>
                   ) : null}
 
+                  {linked.has(lead.id) ? <span className="coupon-badge">Booked · {linked.get(lead.id).appointment_date}</span> :
                   <button className="ghost-btn small" onClick={() => chooseSlot(lead)} disabled={converting}>
                     Convert to Appointment
-                  </button>
+                  </button>}
                 </RecordActions>
                 </div>
               </article>
@@ -549,9 +551,10 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
               </div>
 
               <div className="estimate-modal-action-row primary-actions">
+                {linked.has(selectedLead.id) ? <span className="coupon-badge">Booked · {linked.get(selectedLead.id).appointment_date} · Coupon {linked.get(selectedLead.id).coupon_code}</span> :
                 <button className="ghost-btn" onClick={() => chooseSlot({ ...selectedLead, admin_notes: adminNotes })} disabled={converting}>
                   {converting ? 'Converting...' : 'Convert to Appointment'}
-                </button>
+                </button>}
                 <button className="primary-btn" onClick={saveLead} disabled={saving}>
                   {saving ? 'Saving...' : 'Save Lead'}
                 </button>

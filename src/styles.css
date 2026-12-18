@@ -3771,3 +3771,10 @@ body .delete-btn:hover { background: #f9eaed !important; }
   .document-outputs, .document-views { width: 100%; }
   .document-controls button { flex: 1 0 auto; }
 }
+
+.coupon-tools.coupon-create { align-items: flex-end; }
+.coupon-create label { display: grid; gap: 8px; flex: 1 1 175px; min-width: 0; font-weight: 600; font-size: 14px; }
+.coupon-create label:first-child { flex-basis: 260px; }
+.coupon-create .search-input { width: 100%; min-width: 0; }
+.coupon-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.coupon-badge { display: inline-block; padding: 6px 10px; margin: 5px 0; border-radius: 8px; background: #e7f4ed; color: #17563a; font-size: 14px; font-weight: 650; }

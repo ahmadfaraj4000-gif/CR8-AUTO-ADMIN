@@ -5,8 +5,18 @@ const format = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short'
 })
 
+const easternDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' })
+function defaultDate() {
+  const day = new Date(easternDay.format(new Date()) + 'T00:00:00Z')
+  day.setUTCDate(day.getUTCDate() + 14)
+  return day.toISOString().slice(0, 10)
+}
+
 export default function Coupons() {
   const [rows, setRows] = useState([])
+  const [expires, setExpires] = useState(defaultDate)
+  const [editing, setEditing] = useState(null)
+  const today = easternDay.format(new Date())
   const [email, setEmail] = useState('')
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState(false)
@@ -36,14 +46,18 @@ export default function Coupons() {
     setBusy(true)
     setError('')
     setNotice('')
-    const { data, error } = await supabase.rpc('manage_coupon', code ? { redeem_code: code } : { recipient: email.trim() }).single()
+    const { data, error } = code
+      ? await supabase.rpc('manage_coupon', { redeem_code: code }).single()
+      : await supabase.rpc('date_coupon', { valid_through: expires, ...(editing ? { existing_code: editing } : { recipient: email.trim() }) }).single()
     setBusy(false)
     if (error) setError(error.message)
     else if (code) setNotice('Redeemed coupon ' + code)
     else {
+      setEditing(null)
+      setExpires(defaultDate())
       setEmail('')
       setSearch('')
-      setNotice('Generated ' + data.code + ' for ' + data.email + '. Share this code directly.')
+      setNotice((editing ? 'Updated ' : 'Generated ') + data.code + ' for ' + data.email + ' · Valid through ' + expires + ' (Eastern).')
     }
     setRefresh(n => n + 1)
   }
@@ -51,10 +65,16 @@ export default function Coupons() {
   return <>
     <section className="placeholder-card">
       <h2>$250 off repairs</h2>
-      <p>Each code is good for one use within 14 days. New estimates with an email get a code automatically. Manual codes are not emailed.</p>
-      <form className="coupon-tools" onSubmit={event => { event.preventDefault(); save() }}>
-        <input className="search-input" aria-label="Recipient email" type="email" required placeholder="Recipient email" value={email} onChange={event => setEmail(event.target.value)} />
-        <button className="primary-btn" disabled={busy}>Generate code</button>
+      <p>Single use through the end of the selected day (Eastern time). Share manual codes directly. Customers must book with the recipient email. New photo estimates still receive a 14-day code by email.</p>
+      <form className="coupon-tools coupon-create" onSubmit={event => { event.preventDefault(); save() }}>
+        <label>Recipient email
+          <input className="search-input" type="email" required disabled={busy || !!editing} placeholder="customer@example.com" value={email} onChange={event => setEmail(event.target.value)} />
+        </label>
+        <label>Valid through
+          <input className="search-input" type="date" required disabled={busy} min={today} value={expires} onChange={event => setExpires(event.target.value)} />
+        </label>
+        <button className="primary-btn" disabled={busy}>{editing ? 'Update ' + editing : 'Generate code'}</button>
+        {editing && <button className="ghost-btn" type="button" disabled={busy} onClick={() => { setEditing(null); setEmail(''); setExpires(defaultDate()); setError('') }}>Cancel</button>}
       </form>
       <div role="status">{notice}</div>
       {error && <div className="error-box" role="alert">{error}</div>}
@@ -71,8 +91,17 @@ export default function Coupons() {
             const status = row.redeemed_at ? 'Redeemed' : Date.parse(row.expires_at) <= Date.now() ? 'Expired' : 'Active'
             return <tr key={row.code}>
               <td><strong>{row.code}</strong></td><td>{row.email}</td>
-              <td>{format.format(new Date(row.created_at))}</td><td>{format.format(new Date(row.expires_at))}</td>
-              <td>{status}</td><td>{status === 'Active' && <button className="secondary-btn" disabled={busy} onClick={() => save(row.code)}>Redeem</button>}</td>
+              <td>{format.format(new Date(row.created_at))}</td><td>{format.format(new Date(Date.parse(row.expires_at) - 1))}</td>
+              <td>{status}</td><td><div className="coupon-actions">
+                {!row.redeemed_at && <button className="ghost-btn small" disabled={busy} onClick={() => {
+                  setEditing(row.code)
+                  setEmail(row.email)
+                  setExpires(status === 'Expired' ? defaultDate() : easternDay.format(new Date(Date.parse(row.expires_at) - 1)))
+                  setNotice('')
+                  setError('')
+                  document.querySelector('.coupon-create input[type=date]').focus()
+                }}>Change date</button>}
+                {status === 'Active' && <button className="secondary-btn" disabled={busy || !!editing} onClick={() => save(row.code)}>Redeem</button>}</div></td>
             </tr>
           })}
         </tbody>

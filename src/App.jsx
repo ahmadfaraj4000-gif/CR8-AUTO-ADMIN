@@ -61,6 +61,7 @@ function searchBookings(rows, query) {
         booking.phone,
         booking.vehicle,
         booking.service,
+        booking.coupon_code,
         booking.appointment_date,
         booking.appointment_time,
         booking.dropoff_date,
@@ -192,6 +193,7 @@ export default function App() {
   const [supabaseCustomers, setSupabaseCustomers] = useState([])
   const [savedCustomers, setSavedCustomers] = useState(loadSavedCustomers)
   const [deletedCustomerKeys, setDeletedCustomerKeys] = useState(loadDeletedCustomerKeys)
+  const [linkedLead, setLinkedLead] = useState(null)
   const [selectedBooking, setSelectedBooking] = useState(null)
   const [selectedApplication, setSelectedApplication] = useState(null)
   const [activeTab, setActiveTab] = useState('appointments')
@@ -203,6 +205,7 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
   function selectTab(tab) {
+    setLinkedLead(null)
     if (tab === 'applications') loadApplications()
     setActiveTab(tab)
     setSearch('')
@@ -921,6 +924,8 @@ export default function App() {
           <EstimateLeads
             canDelete={canDeleteRecords}
             leads={filteredEstimateLeads}
+            initialLead={linkedLead}
+            bookings={bookings}
             onSaved={loadEstimateLeads}
             onConverted={handleEstimateConverted}
           />
@@ -932,6 +937,13 @@ export default function App() {
       <AppointmentModal
         canDelete={canDeleteRecords}
         booking={selectedBooking}
+        onViewEstimate={async id => {
+          const { data, error } = await supabase.from('estimate_leads').select('*').eq('id', id).single()
+          if (error || !data) return window.alert('This estimate is unavailable. Refresh and try again.')
+          setSelectedBooking(null)
+          selectTab('leads')
+          setLinkedLead(data)
+        }}
         onRemoved={() => Promise.all([loadCustomers(), loadBookings()])}
         onClose={() => setSelectedBooking(null)}
         onSaved={loadBookings}

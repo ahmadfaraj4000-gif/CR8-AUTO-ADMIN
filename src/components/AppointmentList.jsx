@@ -90,6 +90,7 @@ export default function AppointmentList({
                   </span>
                 </div>
 
+                {booking.coupon_code && <span className="coupon-badge">$250 off · Coupon {booking.coupon_code}{booking.coupon_estimate_id && ' · Estimate linked'}</span>}
                 <div className="command-subline">
                   <span>{booking.vehicle || 'Vehicle not listed'}</span>
                   <span>•</span>
