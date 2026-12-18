@@ -1,5 +1,5 @@
 import logo from '../assets/logo.png'
-import { useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { formatInvoiceDate, newLineItem, todayISO } from '../lib/invoiceDraft'
 import useInvoiceHistory from '../lib/useInvoiceHistory'
@@ -93,6 +93,10 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   const [vehiclePickerCustomer, setVehiclePickerCustomer] = useState(null)
   const [historyFilter, setHistoryFilter] = useState('all')
   const [historySearch, setHistorySearch] = useState('')
+  const [browsing, setBrowsing] = useState(false)
+  const toolbar = useRef(null)
+  const documentHeading = useRef(null)
+  const focusDocument = useRef(false)
   const [notice, setNotice] = useState('')
   const [payment, setPayment] = useState({ amount: '', date: todayISO(), method: 'Cash', reference: '', note: '' })
   const [voidId, setVoidId] = useState('')
@@ -106,15 +110,38 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   const totals = invoiceTotals(record)
   const relatedHistory = matchingHistory(history, invoice, invoice)
   const visibleHistory = (historyFilter === 'vehicle' ? relatedHistory : history)
+    .filter(saved => !['invoice', 'estimate'].includes(historyFilter) || saved.documentType === historyFilter)
     .filter(saved => historyFilter !== 'partial' || invoiceStatus(saved) === 'Partially paid')
     .filter(saved => [saved.invoice.invoiceNumber, saved.invoice.customerName, saved.invoice.customerPhone, saved.invoice.vehicle, saved.invoice.vin, saved.invoice.plate].join(' ').toLowerCase().includes(historySearch.toLowerCase()))
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(''), 6000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
+  useLayoutEffect(() => {
+    if (!focusDocument.current || browsing) return
+    focusDocument.current = false
+    documentHeading.current.focus({ preventScroll: true })
+    const top = toolbar.current.getBoundingClientRect().top
+    const inset = window.matchMedia('(max-width: 900px)').matches ? 96 : 12
+    if (top < inset) toolbar.current.scrollIntoView({ block: 'start', behavior: 'instant' })
+  })
+
+  function returnToDocument() {
+    focusDocument.current = true
+    setBrowsing(false)
+  }
 
   function openInvoice(saved) {
     if (store.open(saved)) {
       setInvoiceView('edit')
       setPayment({ amount: '', date: todayISO(), method: 'Cash', reference: '', note: '' })
       setVoidId('')
-      setNotice(`Recalled ${saved.invoice.invoiceNumber} with its saved charges and payments.`)
+      setSelectedCustomerId('')
+      setNotice('')
+      returnToDocument()
     }
   }
 
@@ -137,7 +164,8 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
       const copy = { ...record, id: crypto.randomUUID(), baseRevision: null, dirty: true, recoveredFrom: record.id,
         invoice: { ...record.invoice, invoiceNumber: record.invoice.invoiceNumber + '-LOCAL-COPY' } }
       localStorage.setItem(RECORD_PREFIX + copy.id, JSON.stringify(copy))
-      store.change(fromCloud(data))
+      if (!store.change(fromCloud(data))) return
+      returnToDocument()
       setNotice('Opened the shared version. Your previous edits are retained as a LOCAL-COPY in history; compare before recording further payments.')
     } catch (error) { store.setError(error.message) }
   }
@@ -222,7 +250,8 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
       setInvoiceView('edit')
       setPayment({ amount: '', date: todayISO(), method: 'Cash', reference: '', note: '' })
       setVoidId('')
-      setNotice('Started a new document. Previous invoices remain in history.')
+      setNotice('')
+      returnToDocument()
     }
   }
 
@@ -286,67 +315,99 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
 
   return (
     <section className="invoice-module">
-      <section className="document-toolbar no-print" aria-label="Current document">
-        <div className="document-toolbar-row document-heading-controls">
-          <label className="document-kind">
-            Document type
-            <select value={documentType} onChange={event => store.edit({ documentType: event.target.value })}>
-              <option value="invoice">Invoice</option>
-              <option value="estimate" disabled={record.payments.some(payment => !payment.voidedAt)}>Estimate</option>
-            </select>
+      <section ref={toolbar} className="document-toolbar no-print" aria-label="Invoice and estimate controls"
+        onKeyDown={event => { if (browsing && event.key === 'Escape') returnToDocument() }}>
+        <div className="document-finder">
+          <label className="document-search">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+            </svg>
+            <input type="search" aria-label="Search invoices and estimates" aria-controls="invoice-history"
+              placeholder="Search" value={browsing ? historySearch : ''}
+              onFocus={() => setBrowsing(true)} onClick={() => setBrowsing(true)}
+              onChange={event => { setHistorySearch(event.target.value); setBrowsing(true) }} />
+            <span aria-hidden="true">Find an invoice or estimate</span>
           </label>
-          <button className="ghost-btn" onClick={() => startNewInvoice()}>+ New {documentLabel.toLowerCase()}</button>
+          {browsing
+            ? <button className="ghost-btn" onClick={returnToDocument}>Done</button>
+            : <button className="ghost-btn" aria-label={`+ New ${documentLabel.toLowerCase()}`} onClick={() => startNewInvoice()}>+ New<span> {documentLabel.toLowerCase()}</span></button>}
         </div>
-        <h2>{invoice.invoiceNumber}</h2>
-        <div className="document-toolbar-row document-controls">
-          <div className="document-views" role="group" aria-label="Document view">
-            <button aria-pressed={invoiceView === 'edit'} onClick={() => setInvoiceView('edit')}>Edit</button>
-            <button aria-pressed={invoiceView === 'preview'} onClick={() => setInvoiceView('preview')}>Preview</button>
+        <section id="invoice-history" className="invoice-history" aria-label="Saved invoices and estimates" hidden={!browsing}>
+          <div className="invoice-history-filters">
+            <span role="status">{visibleHistory.length} {visibleHistory.length === 1 ? 'document' : 'documents'}</span>
+            <select aria-label="Filter saved documents" value={historyFilter} onChange={event => setHistoryFilter(event.target.value)}>
+              <option value="all">All documents</option>
+              <option value="invoice">Invoices</option>
+              <option value="estimate">Estimates</option>
+              <option value="partial">Partially paid invoices</option>
+              <option value="vehicle">This customer and vehicle</option>
+            </select>
           </div>
-          <div className="document-outputs">
-            <button className="ghost-btn" onClick={() => { saveCustomer(); store.sync() }}>Save</button>
-            <button className="primary-btn" onClick={() => { saveCustomer(); store.sync(); setInvoiceView('preview'); setTimeout(() => window.print(), 80) }}>Print</button>
+          <p className="history-hint">Search by customer, phone, vehicle, VIN, plate or document number.</p>
+          <div className="invoice-history-list">
+            {visibleHistory.length ? visibleHistory.map(saved => {
+              const amounts = invoiceTotals(saved)
+              return <button key={saved.id} className="invoice-history-card" aria-current={saved.id === record.id ? 'true' : undefined} onClick={() => openInvoice(saved)}>
+                <span className="history-person">
+                  <strong>{saved.invoice.customerName || 'Unnamed customer'}</strong>
+                  <span>{saved.invoice.vehicle || 'No vehicle'} · {formatInvoiceDate(saved.invoice.invoiceDate)}</span>
+                </span>
+                <span className="history-number">
+                  <strong>{saved.invoice.invoiceNumber}</strong>
+                  <span>{invoiceStatus(saved)}{saved.dirty ? ' · Browser copy' : ''}</span>
+                </span>
+                <span className="history-amount">
+                  <strong>{money(amounts.total)}</strong>
+                  {saved.documentType === 'invoice' && <span>Paid {money(amounts.amountPaid)} · {amounts.credit > 0 ? 'Credit ' + money(amounts.credit) : 'Due ' + money(amounts.balanceDue)}</span>}
+                </span>
+                <span className="history-edit">Edit</span>
+              </button>
+            }) : <p className="muted">No saved documents match this search.</p>}
+          </div>
+          <details className="history-options">
+            <summary>History tools</summary>
+            <div className="history-tools" role="group" aria-label="History tools">
+              <button className="ghost-btn small" onClick={store.refresh}>Refresh history</button>
+              <button className="ghost-btn small" onClick={() => { try { downloadBackup() } catch (error) { store.setError(error.message) } }}>Export backup</button>
+              <label className="ghost-btn small invoice-import">Import backup<input type="file" accept=".json,application/json" onChange={importBackup} /></label>
+              <button className="ghost-btn small" onClick={() => startNewInvoice({ customerName: invoice.customerName, customerPhone: invoice.customerPhone, customerEmail: invoice.customerEmail, customerAddress: invoice.customerAddress, vehicle: invoice.vehicle, vin: invoice.vin, mileage: invoice.mileage, plate: invoice.plate })}>New {documentLabel.toLowerCase()} for this customer and vehicle</button>
+            </div>
+          </details>
+        </section>
+        <div className="document-current" hidden={browsing}>
+          <div className="document-identity">
+            <h2 ref={documentHeading} tabIndex={-1}>{documentLabel} <span>{invoice.invoiceNumber}</span></h2>
+            <div className="document-customer">{[invoice.customerName, invoice.vehicle].filter(Boolean).join(' · ') || 'No customer selected'}</div>
+          </div>
+          <div className="document-controls">
+            <div className="document-views" role="group" aria-label="Document view">
+              <button aria-pressed={invoiceView === 'edit'} onClick={() => setInvoiceView('edit')}>Edit</button>
+              <button aria-pressed={invoiceView === 'preview'} onClick={() => setInvoiceView('preview')}>Preview</button>
+            </div>
+            <div className="document-outputs">
+              <button className="ghost-btn" onClick={() => { saveCustomer(); store.sync() }}>Save</button>
+              <button className="primary-btn" onClick={() => { saveCustomer(); store.sync(); setInvoiceView('preview'); setTimeout(() => window.print(), 80) }}>Print</button>
+            </div>
           </div>
         </div>
         <div className="document-save-status" role="status">{store.status}</div>
       </section>
       {store.error ? <div className="invoice-error no-print" role="alert"><p>{store.error}</p><button className="ghost-btn small" onClick={store.refresh}>Retry shared storage</button>{store.error.includes(`Invoice ${record.invoice.invoiceNumber} changed on another device`) ? <button className="ghost-btn small" onClick={openSharedVersion}>Open shared version and keep my copy</button> : null}</div> : null}
-      {notice ? <p className="invoice-notice no-print" role="status">{notice}</p> : null}
-      <section className="invoice-history no-print" aria-label="Saved invoice history">
-        <h3>Invoice History</h3>
-        <div className="invoice-history-filters">
-          <label>Search invoices<input placeholder="Customer, vehicle, VIN, or invoice number" value={historySearch} onChange={e => setHistorySearch(e.target.value)} /></label>
-          <label>Show<select value={historyFilter} onChange={e => setHistoryFilter(e.target.value)}><option value="all">All documents</option><option value="partial">Partially paid invoices</option><option value="vehicle">This customer and vehicle</option></select></label>
-        </div>
-        <div className="invoice-history-list">
-          {visibleHistory.length ? visibleHistory.map(saved => {
-            const amounts = invoiceTotals(saved)
-            return <button key={saved.id} className={`invoice-history-card ${saved.id === record.id ? 'selected' : ''}`} onClick={() => openInvoice(saved)}>
-              <span><strong>{saved.invoice.invoiceNumber}</strong> · {invoiceStatus(saved)}{saved.dirty ? ' · Browser copy' : ''}</span>
-              <span>{saved.invoice.customerName || 'Unnamed customer'} · {saved.invoice.vehicle || 'No vehicle'} · {formatInvoiceDate(saved.invoice.invoiceDate)}</span>
-              <span>Total {money(amounts.total)} · Paid {money(amounts.amountPaid)} · Balance {money(amounts.balanceDue)}{amounts.credit > 0 ? ` · Credit ${money(amounts.credit)}` : ''}</span>
-            </button>
-          }) : <p className="muted">No saved invoices match this selection. Old customer records did not include invoice charges or payments.</p>}
-        </div>
-        <button className="ghost-btn small" onClick={() => startNewInvoice({ customerName: invoice.customerName, customerPhone: invoice.customerPhone, customerEmail: invoice.customerEmail, customerAddress: invoice.customerAddress, vehicle: invoice.vehicle, vin: invoice.vin, mileage: invoice.mileage, plate: invoice.plate })}>New {documentLabel.toLowerCase()} for this customer and vehicle</button>
-        <div className="history-tools" role="group" aria-label="History tools">
-          <button className="ghost-btn small" onClick={store.refresh}>Refresh history</button>
-          <button className="ghost-btn small" onClick={() => { try { downloadBackup() } catch (error) { store.setError(error.message) } }}>Export backup</button>
-          <label className="ghost-btn small invoice-import">Import backup<input type="file" accept=".json,application/json" onChange={importBackup} /></label>
-        </div>
-      </section>
-
-      <div className="invoice-workspace">
+      {notice && <div className="invoice-notice no-print"><span role="status">{notice}</span><button aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
+      <div className="invoice-workspace" hidden={browsing}>
         <div className={`invoice-form no-print ${invoiceView === 'edit' ? 'active' : ''}`}>
-          <div className="invoice-form-section">
-            <h3>Invoice Details</h3>
+          <div className="invoice-form-section document-details">
+            <h3>{documentLabel} Details</h3>
             <div className="invoice-form-grid">
               <label>
-                {documentLabel} #
-                <input value={invoice.invoiceNumber} readOnly title="Assigned automatically for each new document" />
+                Document type
+                <select value={documentType} onChange={event => store.edit({ documentType: event.target.value })}>
+                  <option value="invoice">Invoice</option>
+                  <option value="estimate" disabled={record.payments.some(payment => !payment.voidedAt)}>Estimate</option>
+                </select>
               </label>
               <label>
-                Invoice Date
+                {documentLabel} Date
                 <input type="date" value={invoice.invoiceDate} onChange={(e) => updateInvoice('invoiceDate', e.target.value)} />
               </label>
               <label>
