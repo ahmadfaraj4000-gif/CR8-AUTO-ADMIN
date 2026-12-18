@@ -2267,7 +2267,8 @@ code {
   gap: 12px;
 }
 
-.estimate-photo-grid a {
+.estimate-photo-grid button {
+  padding: 0;
   display: block;
   overflow: hidden;
   border-radius: 14px;
@@ -2285,7 +2286,7 @@ code {
 /* Final light-theme precedence for modules declared later in this file. */
 .estimate-ai-panel,
 .estimate-card-photo,
-.estimate-photo-grid a,
+.estimate-photo-grid button,
 .estimate-factor-list span {
   background: #ffffff;
   border-color: var(--border);
@@ -3297,7 +3298,8 @@ tbody td { color: #222422; }
   gap: 12px;
 }
 
-.estimate-photo-grid a {
+.estimate-photo-grid button {
+  padding: 0;
   display: block;
   overflow: hidden;
   border-radius: 14px;
@@ -3329,7 +3331,7 @@ tbody td { color: #222422; }
 /* ===== FINAL LIGHT-THEME PRECEDENCE ===== */
 .estimate-ai-panel,
 .estimate-card-photo,
-.estimate-photo-grid a,
+.estimate-photo-grid button,
 .estimate-factor-list span {
   background: #ffffff;
   border-color: var(--border);

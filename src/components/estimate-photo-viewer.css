@@ -1,0 +1,72 @@
+.damage-viewer {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  color: white;
+  background: transparent;
+  overflow: hidden;
+}
+.damage-viewer::backdrop { background: #101112; }
+.damage-viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.damage-toolbar, .damage-controls, .damage-zoom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.damage-toolbar { font-size: 15px; font-weight: 650; padding-left: 6px; }
+.damage-viewer button {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0;
+  color: white;
+  background: #ffffff14;
+  border: 1px solid #ffffff42;
+  border-radius: 12px;
+}
+.damage-viewer button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.damage-viewer button:disabled { opacity: .4; cursor: default; }
+.damage-zoom { margin-inline: auto; border-radius: 12px; background: #ffffff14; }
+.damage-zoom button { background: transparent; border: none; }
+.damage-zoom button:nth-child(2) { min-width: 58px; font-size: 14px; font-weight: 650; }
+@media (hover: hover) {
+  .damage-viewer button:enabled:hover { background: var(--accent); }
+}
+.damage-stage {
+  container-type: size;
+  display: flex;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.damage-stage img {
+  margin: auto;
+  flex: none;
+  width: calc(min(100cqw, 100cqh * var(--ratio)) * var(--zoom));
+  height: auto;
+  max-width: none;
+  align-self: flex-start;
+  cursor: zoom-in;
+}
+.damage-stage[data-zoomed=true] { touch-action: none; }
+.damage-stage[data-zoomed=true] img { cursor: grab; }
+.damage-stage[data-zoomed=true] img:active { cursor: grabbing; }
+.damage-stage [role=status] { position: absolute; inset: 0; display: grid; place-items: center; }
+@media (min-width: 740px) {
+  .damage-stage { margin-inline: 64px; }
+  .damage-prev, .damage-next { position: absolute; top: 50%; transform: translateY(-50%); }
+  .damage-viewer .damage-prev, .damage-viewer .damage-next { min-height: 68px; min-width: 52px; }
+  .damage-next { right: max(14px, env(safe-area-inset-right)); }
+}

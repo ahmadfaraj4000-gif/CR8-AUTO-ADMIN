@@ -1,3 +1,4 @@
+import EstimatePhotoViewer from './EstimatePhotoViewer'
 import FilterIcon from './FilterIcon'
 import { restoredStatus } from '../lib/recordViews'
 import { deleteRecord } from '../lib/recordDeletion'
@@ -89,7 +90,9 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
   const [updating, setUpdating] = useState(null)
   const leads = useMemo(() => allLeads.filter(lead => (lead.status === 'archived') === archive), [allLeads, archive])
   const archivedCount = allLeads.filter(lead => lead.status === 'archived').length
+  const [viewer, setViewer] = useState(null)
   const [selectedLead, setSelectedLead] = useState(null)
+  const selectedPhotos = normalizeArray(selectedLead?.photo_urls)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('new')
@@ -342,15 +345,18 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
                           <button
                             type="button"
                             className="estimate-card-photo"
-                            onClick={() => openLead(lead)}
-                            key={url}
-                            aria-label={`Open damage photo ${index + 1}`}
+                            onClick={() => setViewer({ photos, initialIndex: index, name: lead.name })}
+                            key={index}
+                            aria-haspopup="dialog"
+                            aria-label={`Open damage photo ${index + 1} of ${photos.length} for ${lead.name || "estimate"}`}
                           >
                             <img src={url} alt={`Damage thumbnail ${index + 1}`} />
                           </button>
                         ))}
                         {photos.length > 4 ? (
-                          <button type="button" className="estimate-card-photo more" onClick={() => openLead(lead)}>
+                          <button type="button" className="estimate-card-photo more"
+                            aria-label={`View ${photos.length - 4} more damage photos`} aria-haspopup="dialog"
+                            onClick={() => setViewer({ photos, initialIndex: 4, name: lead.name })}>
                             +{photos.length - 4}
                           </button>
                         ) : null}
@@ -460,7 +466,7 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
               </div>
 
               <div className="estimate-breakdown-grid">
-                <div><strong>Photo Count:</strong> {getAiField(selectedLead, 'photo_count', normalizeArray(selectedLead.photo_urls).length)}</div>
+                <div><strong>Photo Count:</strong> {getAiField(selectedLead, 'photo_count', selectedPhotos.length)}</div>
                 <div><strong>Review Status:</strong> {formatStatus(selectedLead.status)}</div>
               </div>
 
@@ -491,7 +497,7 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
               </p>
             </div>
 
-            {normalizeArray(selectedLead.photo_urls).length ? (
+            {selectedPhotos.length ? (
               <div className="estimate-ai-panel">
                 <div>
                   <p className="eyebrow">Damage Photos</p>
@@ -499,10 +505,12 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
                 </div>
 
                 <div className="estimate-photo-grid">
-                  {normalizeArray(selectedLead.photo_urls).map((url) => (
-                    <a href={url} target="_blank" rel="noreferrer" key={url}>
-                      <img src={url} alt="Vehicle damage upload" />
-                    </a>
+                  {selectedPhotos.map((url, index) => (
+                    <button type="button" key={index} aria-haspopup="dialog"
+                      aria-label={`Open damage photo ${index + 1} of ${selectedPhotos.length}`}
+                      onClick={() => setViewer({ photos: selectedPhotos, initialIndex: index, name: selectedLead.name })}>
+                      <img src={url} alt={`Vehicle damage upload ${index + 1}`} />
+                    </button>
                   ))}
                 </div>
               </div>
@@ -552,6 +560,7 @@ export default function EstimateLeads({ canDelete, leads: allLeads = [], onSaved
           </div>
         </div>
       ) : null}
+      {viewer && <EstimatePhotoViewer {...viewer} onClose={() => setViewer(null)} />}
     </section>
   )
 }
