@@ -49,10 +49,10 @@ export async function syncRecord(client, record, storage = localStorage) {
 }
 
 let queue = Promise.resolve()
-export function syncPending(client, storage = localStorage) {
+export function syncPending(client, storage = localStorage, onlyId) {
   const task = queue.catch(() => {}).then(async () => {
     let firstError
-    for (const record of readHistory(storage).filter(record => record.dirty)) {
+    for (const record of readHistory(storage).filter(record => record.dirty && (!onlyId || record.id === onlyId))) {
       try { await syncRecord(client, record, storage) } catch (error) { firstError ||= error }
     }
     if (firstError) throw firstError

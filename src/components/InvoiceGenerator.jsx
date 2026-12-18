@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { formatInvoiceDate, newLineItem, todayISO } from '../lib/invoiceDraft'
 import useInvoiceHistory from '../lib/useInvoiceHistory'
-import { createRecord, addPayment, voidPayment, invoiceTotals, invoiceStatus, matchingHistory, importRecords, readHistory, LEGACY_BACKUP_KEY, RECORD_PREFIX } from '../lib/invoiceHistory'
+import { blankDocument, createRecord, addPayment, voidPayment, invoiceTotals, invoiceStatus, matchingHistory, importRecords, readHistory, LEGACY_BACKUP_KEY, RECORD_PREFIX } from '../lib/invoiceHistory'
 import { supabase } from '../lib/supabase'
 import { fromCloud } from '../lib/invoiceSync'
 
@@ -83,7 +83,7 @@ function downloadBackup() {
 
 export default function InvoiceGenerator(props) {
   const store = useInvoiceHistory()
-  if (!store.record) return <section className="invoice-module"><h2>Invoice recovery needed</h2><p role="alert">{store.error}</p><p>Do not clear browser data. The original draft is still stored in this browser.</p></section>
+  if (store.recovery) return <section className="invoice-module"><h2>Invoice recovery needed</h2><p role="alert">{store.error}</p><p>Do not clear browser data. The original draft is still stored in this browser.</p></section>
   return <InvoiceEditor {...props} store={store} />
 }
 
@@ -101,13 +101,15 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   const [payment, setPayment] = useState({ amount: '', date: todayISO(), method: 'Cash', reference: '', note: '' })
   const [voidId, setVoidId] = useState('')
   const [voidReason, setVoidReason] = useState('')
-  const { record, history } = store
-  const { documentType, invoice, items } = record
+  const [closing, setClosing] = useState(false)
+  const { record, history, resume } = store
+  const dashboard = !record
+  const { documentType, invoice, items } = record || { invoice: {}, items: [] }
   const setInvoice = (change) => store.edit(old => ({ invoice: typeof change === 'function' ? change(old.invoice) : change }))
   const setItems = (change) => store.edit(old => ({ items: typeof change === 'function' ? change(old.items) : change }))
   const documentLabel = documentType === 'estimate' ? 'Estimate' : 'Invoice'
   const documentLabelUpper = documentLabel.toUpperCase()
-  const totals = invoiceTotals(record)
+  const totals = record && invoiceTotals(record)
   const relatedHistory = matchingHistory(history, invoice, invoice)
   const visibleHistory = (historyFilter === 'vehicle' ? relatedHistory : history)
     .filter(saved => !['invoice', 'estimate'].includes(historyFilter) || saved.documentType === historyFilter)
@@ -123,7 +125,8 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   useLayoutEffect(() => {
     if (!focusDocument.current || browsing) return
     focusDocument.current = false
-    documentHeading.current.focus({ preventScroll: true })
+    const heading = documentHeading.current || toolbar.current
+    heading.focus({ preventScroll: true })
     const top = toolbar.current.getBoundingClientRect().top
     const inset = window.matchMedia('(max-width: 900px)').matches ? 96 : 12
     if (top < inset) toolbar.current.scrollIntoView({ block: 'start', behavior: 'instant' })
@@ -240,6 +243,38 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
     setItems((current) => current.filter((item) => item.id !== id))
   }
 
+  function showDashboard() {
+    store.show(null)
+    setHistoryFilter('all')
+    setHistorySearch('')
+    setNotice('')
+    returnToDocument()
+  }
+
+  async function saveAndClose() {
+    setClosing(true)
+    try {
+      if (await store.saveAndClose()) {
+        saveCustomer()
+        showDashboard()
+      }
+    } finally {
+      setClosing(false)
+    }
+  }
+
+  function startBlank(type) {
+    store.show(blankDocument(type))
+    setInvoiceView('edit')
+    setPayment({ amount: '', date: todayISO(), method: 'Cash', reference: '', note: '' })
+    setSelectedCustomerId('')
+    setVoidId('')
+    setNotice('')
+    setHistoryFilter('all')
+    setHistorySearch('')
+    returnToDocument()
+  }
+
   function startNewInvoice(context = {}) {
     const next = createRecord(invoice.invoiceNumber)
     next.documentType = documentType
@@ -272,13 +307,13 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   function selectVehicle(vehicle) {
     const customer = vehiclePickerCustomer
     const matches = matchingHistory(history, customer, vehicle)
-    if (matches.length) openInvoice(matches[0])
+    if (matches.length && record.id) openInvoice(matches[0])
     else startNewInvoice(customerContext(customer, vehicle))
     setSelectedCustomerId(customer.id)
     setVehiclePickerCustomer(null)
     setHistoryFilter('vehicle')
     setHistorySearch('')
-    if (!matches.length) setNotice('No saved invoice was found for this customer and vehicle. A new document has been started with no previous payments.')
+    if (!matches.length && record.id) setNotice('No saved invoice was found for this customer and vehicle. A new document has been started with no previous payments.')
   }
 
   function addNewVehicle() {
@@ -314,40 +349,50 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   }
 
   return (
-    <section className="invoice-module">
-      <section ref={toolbar} className="document-toolbar no-print" aria-label="Invoice and estimate controls"
+    <section className="invoice-module" inert={closing ? '' : undefined} aria-busy={closing}>
+      <section ref={toolbar} tabIndex={-1} className="document-toolbar no-print" aria-label="Invoice and estimate controls"
         onKeyDown={event => { if (browsing && event.key === 'Escape') returnToDocument() }}>
-        <div className="document-finder">
+        <div className={dashboard ? 'document-finder document-home' : 'document-finder'}>
           <label className="document-search">
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
             </svg>
             <input type="search" aria-label="Search invoices and estimates" aria-controls="invoice-history"
-              placeholder="Search" value={browsing ? historySearch : ''}
-              onFocus={() => setBrowsing(true)} onClick={() => setBrowsing(true)}
-              onChange={event => { setHistorySearch(event.target.value); setBrowsing(true) }} />
+              placeholder="Search" value={dashboard || browsing ? historySearch : ''}
+              onFocus={() => setBrowsing(!dashboard)} onClick={() => setBrowsing(!dashboard)}
+              onChange={event => { setHistorySearch(event.target.value); setBrowsing(!dashboard) }} />
             <span aria-hidden="true">Find an invoice or estimate</span>
           </label>
-          {browsing
+          {dashboard ? <div className="document-create">
+            <button className="primary-btn" onClick={() => startBlank('invoice')}>+ New Invoice</button>
+            <button className="ghost-btn" onClick={() => startBlank('estimate')}>+ New Estimate</button>
+          </div> : browsing
             ? <button className="ghost-btn" onClick={returnToDocument}>Done</button>
-            : <button className="ghost-btn" aria-label={`+ New ${documentLabel.toLowerCase()}`} onClick={() => startNewInvoice()}>+ New<span> {documentLabel.toLowerCase()}</span></button>}
+            : <button className="ghost-btn" onClick={showDashboard}>All documents</button>}
         </div>
-        <section id="invoice-history" className="invoice-history" aria-label="Saved invoices and estimates" hidden={!browsing}>
+        {dashboard && resume && !historySearch && historyFilter === 'all' &&
+          <button className="document-resume" onClick={() => openInvoice(resume)}>
+            <span><strong>{[resume.invoice.customerName || 'Unnamed customer', resume.invoice.vehicle].filter(Boolean).join(' · ')}</strong>
+              <small>{resume.documentType === 'estimate' ? 'Estimate' : 'Invoice'} {resume.invoice.invoiceNumber} · {new Date(resume.updatedAt).toLocaleString()}</small>
+            </span>
+            <strong>Continue Editing</strong>
+          </button>}
+        <section key={dashboard ? 'home' : 'finder'} id="invoice-history" className="invoice-history" aria-label="Saved invoices and estimates" hidden={!dashboard && !browsing}>
           <div className="invoice-history-filters">
-            <span role="status">{visibleHistory.length} {visibleHistory.length === 1 ? 'document' : 'documents'}</span>
+            <span role="status">{dashboard && !historySearch && historyFilter === 'all' ? 'Recent documents' : <>{visibleHistory.length} {visibleHistory.length === 1 ? 'document' : 'documents'}</>}</span>
             <select aria-label="Filter saved documents" value={historyFilter} onChange={event => setHistoryFilter(event.target.value)}>
               <option value="all">All documents</option>
               <option value="invoice">Invoices</option>
               <option value="estimate">Estimates</option>
               <option value="partial">Partially paid invoices</option>
-              <option value="vehicle">This customer and vehicle</option>
+              {record && <option value="vehicle">This customer and vehicle</option>}
             </select>
           </div>
           <p className="history-hint">Search by customer, phone, vehicle, VIN, plate or document number.</p>
           <div className="invoice-history-list">
             {visibleHistory.length ? visibleHistory.map(saved => {
               const amounts = invoiceTotals(saved)
-              return <button key={saved.id} className="invoice-history-card" aria-current={saved.id === record.id ? 'true' : undefined} onClick={() => openInvoice(saved)}>
+              return <button key={saved.id} className="invoice-history-card" aria-current={saved.id === record?.id ? 'true' : undefined} onClick={() => openInvoice(saved)}>
                 <span className="history-person">
                   <strong>{saved.invoice.customerName || 'Unnamed customer'}</strong>
                   <span>{saved.invoice.vehicle || 'No vehicle'} · {formatInvoiceDate(saved.invoice.invoiceDate)}</span>
@@ -362,7 +407,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
                 </span>
                 <span className="history-edit">Edit</span>
               </button>
-            }) : <p className="muted">No saved documents match this search.</p>}
+            }) : <p className="muted">{history.length ? 'No documents match this search.' : 'No saved invoices or estimates yet.'}</p>}
           </div>
           <details className="history-options">
             <summary>History tools</summary>
@@ -370,14 +415,15 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
               <button className="ghost-btn small" onClick={store.refresh}>Refresh history</button>
               <button className="ghost-btn small" onClick={() => { try { downloadBackup() } catch (error) { store.setError(error.message) } }}>Export backup</button>
               <label className="ghost-btn small invoice-import">Import backup<input type="file" accept=".json,application/json" onChange={importBackup} /></label>
-              <button className="ghost-btn small" onClick={() => startNewInvoice({ customerName: invoice.customerName, customerPhone: invoice.customerPhone, customerEmail: invoice.customerEmail, customerAddress: invoice.customerAddress, vehicle: invoice.vehicle, vin: invoice.vin, mileage: invoice.mileage, plate: invoice.plate })}>New {documentLabel.toLowerCase()} for this customer and vehicle</button>
+              {record && <button className="ghost-btn small" onClick={() => startNewInvoice({ customerName: invoice.customerName, customerPhone: invoice.customerPhone, customerEmail: invoice.customerEmail, customerAddress: invoice.customerAddress, vehicle: invoice.vehicle, vin: invoice.vin, mileage: invoice.mileage, plate: invoice.plate })}>New {documentLabel.toLowerCase()} for this customer and vehicle</button>}
             </div>
           </details>
         </section>
-        <div className="document-current" hidden={browsing}>
+        {record && <div className="document-current" hidden={browsing}>
           <div className="document-identity">
-            <h2 ref={documentHeading} tabIndex={-1}>{documentLabel} <span>{invoice.invoiceNumber}</span></h2>
+            <h2 ref={documentHeading} tabIndex={-1}>{!record.id && 'New '}{documentLabel} <span>{invoice.invoiceNumber}</span></h2>
             <div className="document-customer">{[invoice.customerName, invoice.vehicle].filter(Boolean).join(' · ') || 'No customer selected'}</div>
+            <div className="document-save-status" role="status">{record.id ? store.status : 'Autosave starts with your first edit'}</div>
           </div>
           <div className="document-controls">
             <div className="document-views" role="group" aria-label="Document view">
@@ -385,15 +431,15 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
               <button aria-pressed={invoiceView === 'preview'} onClick={() => setInvoiceView('preview')}>Preview</button>
             </div>
             <div className="document-outputs">
-              <button className="ghost-btn" onClick={() => { saveCustomer(); store.sync() }}>Save</button>
-              <button className="primary-btn" onClick={() => { saveCustomer(); store.sync(); setInvoiceView('preview'); setTimeout(() => window.print(), 80) }}>Print</button>
+              <button className="ghost-btn" disabled={!record.id || closing} onClick={saveAndClose}>{closing ? 'Saving…' : 'Save & Close'}</button>
+              <button className="primary-btn" disabled={!record.id || closing} onClick={() => { saveCustomer(); store.sync(); setInvoiceView('preview'); setTimeout(() => window.print(), 80) }}>Print</button>
             </div>
           </div>
-        </div>
-        <div className="document-save-status" role="status">{store.status}</div>
+        </div>}
       </section>
-      {store.error ? <div className="invoice-error no-print" role="alert"><p>{store.error}</p><button className="ghost-btn small" onClick={store.refresh}>Retry shared storage</button>{store.error.includes(`Invoice ${record.invoice.invoiceNumber} changed on another device`) ? <button className="ghost-btn small" onClick={openSharedVersion}>Open shared version and keep my copy</button> : null}</div> : null}
+      {store.error ? <div className="invoice-error no-print" role="alert"><p>{store.error}</p><button className="ghost-btn small" onClick={store.refresh}>Retry shared storage</button>{record && store.error.includes(`Invoice ${record.invoice.invoiceNumber} changed on another device`) ? <button className="ghost-btn small" onClick={openSharedVersion}>Open shared version and keep my copy</button> : null}</div> : null}
       {notice && <div className="invoice-notice no-print"><span role="status">{notice}</span><button aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
+      {record && <>
       <div className="invoice-workspace" hidden={browsing}>
         <div className={`invoice-form no-print ${invoiceView === 'edit' ? 'active' : ''}`}>
           <div className="invoice-form-section document-details">
@@ -401,7 +447,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
             <div className="invoice-form-grid">
               <label>
                 Document type
-                <select value={documentType} onChange={event => store.edit({ documentType: event.target.value })}>
+                <select value={documentType} onChange={event => record.id ? store.edit({ documentType: event.target.value }) : startBlank(event.target.value)}>
                   <option value="invoice">Invoice</option>
                   <option value="estimate" disabled={record.payments.some(payment => !payment.voidedAt)}>Estimate</option>
                 </select>
@@ -737,6 +783,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
           </div>
         </div>
       ) : null}
+      </>}
     </section>
   )
 }

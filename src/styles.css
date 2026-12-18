@@ -3742,3 +3742,32 @@ body .delete-btn:hover { background: #f9eaed !important; }
   }
   .appointment-filters svg {display: none}
 }
+
+.document-create { display: flex; gap: 10px; }
+.document-resume {
+  width: 100%; margin-top: 16px; padding: 16px; display: flex; gap: 12px;
+  justify-content: space-between; align-items: center; text-align: left;
+  color: var(--text); background: #f7f7f5; border: 1px solid var(--border); border-radius: 10px;
+}
+.document-resume > span { min-width: 0; overflow-wrap: anywhere; }
+.document-resume small { display: block; color: #595e59; margin-top: 4px; line-height: 1.5; }
+.document-resume > strong { color: #a51e2c; white-space: nowrap; font-size: 14px; }
+.document-resume:hover { border-color: #a51e2c; }
+.document-outputs button:disabled { opacity: .5; cursor: default; }
+.document-toolbar:focus { outline: none; }
+@container invoice-tools (max-width: 750px) {
+  .document-home { flex-direction: column; align-items: stretch; }
+  .document-create > button { flex: 1; padding-inline: 4px; font-size: 14px; }
+}
+@container invoice-tools (max-width: 465px) {
+  .document-resume { flex-direction: column; align-items: flex-start; }
+  .document-resume > span { max-width: 100%; }
+  .document-controls { flex-wrap: wrap; }
+  .document-outputs { margin-left: auto; }
+}
+@container invoice-tools (max-width: 355px) {
+  .document-create { gap: 6px; }
+  .document-create > button { font-size: 13px; padding-inline: 2px; }
+  .document-outputs, .document-views { width: 100%; }
+  .document-controls button { flex: 1 0 auto; }
+}

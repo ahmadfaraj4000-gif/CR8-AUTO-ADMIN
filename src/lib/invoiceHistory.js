@@ -1,4 +1,4 @@
-import { DRAFT_KEY, loadOrCreateDraft, newInvoice, newLineItem } from './invoiceDraft.js'
+import { invoiceDefaults, DRAFT_KEY, loadOrCreateDraft, newInvoice, newLineItem } from './invoiceDraft.js'
 
 export const RECORD_PREFIX = 'cr8InvoiceRecord:'
 export const ACTIVE_KEY = 'cr8ActiveInvoice'
@@ -96,7 +96,8 @@ export function initializeHistory(storage = localStorage, now = new Date()) {
   const active = history.find(record => record.id === storage.getItem(ACTIVE_KEY))
   if (active) return active
   const raw = storage.getItem(DRAFT_KEY)
-  if (raw && !storage.getItem(LEGACY_BACKUP_KEY)) storage.setItem(LEGACY_BACKUP_KEY, raw)
+  if (!raw || history.length) return null
+  if (!storage.getItem(LEGACY_BACKUP_KEY)) storage.setItem(LEGACY_BACKUP_KEY, raw)
   // Parse before calling the legacy loader so corrupt data is never silently replaced.
   if (raw) { const parsed = JSON.parse(raw); if (parsed) normalizeRecord(parsed) }
   const draft = loadOrCreateDraft(storage, now)
@@ -104,6 +105,18 @@ export function initializeHistory(storage = localStorage, now = new Date()) {
   writeRecord(record, storage)
   storage.setItem(ACTIVE_KEY, record.id)
   return record
+}
+
+export function blankDocument(documentType, now = new Date()) {
+  return { documentType, invoice: { ...invoiceDefaults(now), invoiceNumber: '' },
+    items: [newLineItem('part'), newLineItem('labor')], payments: [] }
+}
+
+// Wait for the first edit before consuming a number or creating a history entry.
+export function numberDocument(draft, storage = localStorage, now = new Date()) {
+  if (draft.invoice.invoiceNumber) return draft
+  const numbered = createRecord('', storage, now)
+  return { ...numbered, ...draft, invoice: { ...draft.invoice, invoiceNumber: numbered.invoice.invoiceNumber } }
 }
 
 export function createRecord(previousNumber, storage = localStorage, now = new Date()) {

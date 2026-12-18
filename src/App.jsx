@@ -768,7 +768,7 @@ export default function App() {
               {activeTab === 'appointments' && 'Appointments'}
               {activeTab === 'calendar' && 'Calendar'}
               {activeTab === 'applications' && 'Applications'}
-              {activeTab === 'invoices' && 'Invoices'}
+              {activeTab === 'invoices' && 'Invoices & Estimates'}
               {activeTab === 'customers' && 'Customers'}
               {activeTab === 'leads' && 'Estimate Leads'}
             </h1>

@@ -14,7 +14,7 @@ export function newLineItem(type = 'part') {
   return { id: crypto.randomUUID(), type, description: '', quantity: 1, rate: '' }
 }
 
-function invoiceDefaults(now) {
+export function invoiceDefaults(now) {
   return {
     invoiceDate: todayISO(now),
     dueDate: todayISO(now),

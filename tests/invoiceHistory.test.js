@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DRAFT_KEY } from '../src/lib/invoiceDraft.js'
-import { ACTIVE_KEY, LEGACY_BACKUP_KEY, RECORD_PREFIX, normalizeRecord, initializeHistory, readHistory, writeRecord, createRecord, editRecord, addPayment, voidPayment, invoiceTotals, invoiceStatus, matchingHistory, importRecords, sameCustomer, sameVehicle } from '../src/lib/invoiceHistory.js'
-import { syncRecord, fetchCloudInvoices, mergeCloudRecords, cloudError } from '../src/lib/invoiceSync.js'
+import { blankDocument, numberDocument, ACTIVE_KEY, LEGACY_BACKUP_KEY, RECORD_PREFIX, normalizeRecord, initializeHistory, readHistory, writeRecord, createRecord, editRecord, addPayment, voidPayment, invoiceTotals, invoiceStatus, matchingHistory, importRecords, sameCustomer, sameVehicle } from '../src/lib/invoiceHistory.js'
+import { syncPending, syncRecord, fetchCloudInvoices, mergeCloudRecords, cloudError } from '../src/lib/invoiceSync.js'
 
 function storage() {
   const data = new Map()
@@ -198,4 +198,31 @@ test('history fetch paginates instead of silently hiding older invoices', async 
   const client = { from() { const query = { select() { return query }, order() { return query }, range(start, end) { offsets.push([start, end]); return Promise.resolve({ data: Array.from({ length: start === 0 ? 500 : 2 }, (_, i) => ({ id: `${start + i}`, revision: 'v1', document: sample })), error: null }) } }; return query } }
   assert.equal((await fetchCloudInvoices(client)).length, 502)
   assert.deepEqual(offsets, [[0, 499], [500, 999]])
+})
+
+test('opening history and starting blank documents do not consume numbers or create rows', () => {
+  const db = storage()
+  assert.equal(initializeHistory(db), null)
+  const empty = blankDocument('estimate')
+  assert.equal(empty.invoice.invoiceNumber, '')
+  assert.equal(db.length, 0)
+  const first = numberDocument(empty, db)
+  assert.equal(first.documentType, 'estimate')
+  assert.equal(first.items[0].id, empty.items[0].id)
+  assert.match(first.invoice.invoiceNumber, /-00001-/)
+  assert.equal(numberDocument(first, db), first)
+  assert.match(numberDocument(blankDocument('invoice'), db).invoice.invoiceNumber, /-00002-/)
+})
+
+test('explicit close syncs the selected record independently of unrelated edits', async () => {
+  const db = storage()
+  const selected = invoice({ dirty: true })
+  const other = invoice({ dirty: true })
+  writeRecord(selected, db)
+  writeRecord(other, db)
+  await syncPending(fakeClient({ saveData: { revision: selected.revision } }), db, selected.id)
+  const saved = readHistory(db).find(row => row.id === selected.id)
+  assert.equal(saved.baseRevision, selected.revision)
+  assert.equal(saved.dirty, false)
+  assert.equal(readHistory(db).find(row => row.id === other.id).dirty, true)
 })
