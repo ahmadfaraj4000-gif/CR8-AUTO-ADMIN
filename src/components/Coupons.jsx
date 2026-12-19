@@ -293,7 +293,7 @@ function WebsiteCoupons() {
 
   return <section className="placeholder-card">
     <h2>{edit?'Edit '+edit.code:'Website coupons'}</h2>
-    <p>Publish to activate a code. Each page shows its most recently featured active offer once per browser.</p>
+    <p>Publish to activate a code. The latest active pop-up appears on every visit to the selected pages. Booking skips it when a discount code is already filled in.</p>
     <form className="coupon-tools coupon-create" key={edit?.code || 'draft'} onSubmit={e=>{
       e.preventDefault()
       const values=Object.fromEntries(new FormData(e.currentTarget))
