@@ -51,23 +51,34 @@ function documentEmail(doc: ShopDocument) {
   const terms = compactLines([inv.notes,inv.terms,estimate ? 'Estimate subject to final inspection and parts availability.' : ''])
   const subject = 'CR8 Autos | ' + label + ' ' + asText(inv.invoiceNumber).replace(/[\r\n]/g,' ').slice(0,90)
   const textContent = [subject,dates,customer,vehicle,...lines.map(l => l.title + ' · ' + l.detail + ' · ' + dollars(l.amount)),...summary.map(s => s.join('  ')),terms,'CR8 Autos · 2603 2nd Ave, Watervliet, NY 12189 · (518) 495-6876 · cr8autos@gmail.com'].filter(Boolean).join('\n\n')
-  const htmlContent = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0;background:#f6f6f4;color:#191919;font:16px/1.5 Arial,sans-serif">
+  const [headline,balance] = summary[summary.length-1]
+  const caption = 'font:700 11px/1.5 Arial,sans-serif;text-transform:uppercase;letter-spacing:1.4px'
+  const htmlContent = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>@media only screen and (max-width:500px){.col{display:block!important;width:auto!important;padding:6px 0!important;text-align:left!important}.pad{padding:18px!important}.logo{width:95px!important}}</style></head>
+<body style="margin:0;background:#f4f4f2;color:#1c1c1c;font:15px/1.5 Arial,sans-serif">
 <table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:white;border-top:5px solid #bf1e2e;table-layout:fixed;overflow-wrap:anywhere">
-<tr><td style="padding:26px 6%">
-<img width="136" src="https://cr8autos.com/logo-header-transparent.png" alt="CR8 Autos">
-<h1 style="margin:22px 0 0;font-size:29px">${label}</h1>
-<strong>${escape(inv.invoiceNumber)}</strong>
-<p style="color:#555">${escape(dates)}</p>
-<table role="presentation" width="100%" cellpadding="0" style="table-layout:fixed;font-size:14px"><tr>
-<td valign="top" style="padding-right:8px;word-break:break-word"><strong>Customer</strong><br>${escape(customer)}</td>
-<td valign="top" style="word-break:break-word"><strong>Vehicle</strong><br>${escape(vehicle)}</td></tr></table>
-<table width="100%" cellspacing="0" cellpadding="0" style="margin:24px 0;font-size:15px">
-<tr bgcolor="#191919" style="color:white"><th align="left" style="padding:10px">Charges</th><th align="right" style="padding:10px">Amount</th></tr>
-${lines.map(l=>`<tr><td style="padding:12px 8px;border-bottom:1px solid #ddd;word-break:break-word">${escape(l.title)}<br><small>${escape(l.detail)}</small></td><td align="right" style="padding:8px;border-bottom:1px solid #ddd">${dollars(l.amount)}</td></tr>`).join('')}
-${summary.map(([name,value],i)=>`<tr style="${i===summary.length-1?'background:#f7eeee;color:#981c2a;font-weight:bold':''}"><td style="padding:7px 8px">${escape(name)}</td><td align="right" style="padding:7px 8px">${value}</td></tr>`).join('')}
-</table><p style="font-size:14px;color:#444">${escape(terms)}</p>
-</td></tr><!-- booking-offer --><tr><td align="center" style="background:#191919;color:white;padding:22px;font-size:14px">
+<tr><td class="pad" style="padding:24px 32px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+<td><img class="logo" width="126" src="https://cr8autos.com/logo-header-transparent.png" alt="CR8 Autos"></td>
+<td align="right"><h1 style="margin:0;font:700 26px Arial,sans-serif">${label}</h1></td></tr></table>
+<div style="margin:12px 0 0;font-size:13px;color:#545454;word-break:break-word">${escape(inv.invoiceNumber)}</div>
+</td></tr>
+<tr><td bgcolor="#1c1c1c" class="pad" style="padding:22px 32px;color:#fff">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="color:white;table-layout:fixed"><tr>
+<td class="col"><div style="${caption};color:#ddd">${headline}</div><strong style="font-size:30px;line-height:1.3">${balance}</strong></td>
+<td class="col" align="right" style="font-size:14px;line-height:1.7">${escape(dates)}</td>
+</tr></table></td></tr>
+<!-- booking-offer -->
+<tr><td class="pad" style="padding:26px 32px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;font-size:14px;line-height:1.6">
+<tr>${[['Customer',customer],['Vehicle',vehicle]].map(([title,detail])=>detail?`<td class="col" valign="top" style="padding-right:12px;word-break:break-word"><div style="${caption};color:#9c1826;margin-bottom:5px">${title}</div>${escape(detail)}</td>`:'').join('')}</tr></table>
+<table width="100%" cellspacing="0" cellpadding="0" style="margin-top:24px;font-size:14px;table-layout:fixed">
+<tr><th align="left" style="border-bottom:2px solid #262626;padding:8px 0">Charges</th><th width="36%" align="right" style="padding:8px 0;border-bottom:2px solid #262626">Amount</th></tr>
+${lines.map(l=>`<tr><td style="padding:12px 6px 12px 0;border-bottom:1px solid #ddd;word-break:break-word"><strong>${escape(l.title)}</strong><br><span style="color:#626262;font-size:13px">${escape(l.detail)}</span></td><td align="right" valign="top" style="padding:12px 0;border-bottom:1px solid #ddd">${dollars(l.amount)}</td></tr>`).join('')}
+${summary.map(([name,value],i)=>`<tr style="${i===summary.length-1?'background:#f4f4f2;font-weight:bold;font-size:16px':''}"><td style="padding:6px 8px">${escape(name)}</td><td align="right" style="padding:6px 8px">${value}</td></tr>`).join('')}
+</table>
+${terms?`<div style="margin-top:22px;${caption}">Notes &amp; terms</div><div style="margin-top:6px;color:#555;font-size:13px">${escape(terms)}</div>`:''}
+</td></tr><tr><td align="center" style="background:#191919;color:white;padding:22px;font-size:14px">
 <strong>CR8 Autos</strong><br>2603 2nd Ave, Watervliet, NY 12189<br><a style="color:white" href="tel:+15184956876">(518) 495-6876</a> · <a style="color:white" href="mailto:cr8autos@gmail.com">cr8autos@gmail.com</a>
 </td></tr></table></body></html>`
   const rows:[string,string?,boolean?][] = [
@@ -84,15 +95,15 @@ ${summary.map(([name,value],i)=>`<tr style="${i===summary.length-1?'background:#
 type MailOffer = {code: string; discount_type: string; discount: number; expires_at: string}
 
 const cta = 'Book your appointment to finalize your estimate'
-function bookingEmail(content: ReturnType<typeof documentEmail>, coupon?: MailOffer, previewDate?:string) {
+function bookingEmail(content: ReturnType<typeof documentEmail>, coupon?: MailOffer) {
   const url = 'https://cr8autos.com/booking.html' + (coupon ? '#coupon='+coupon.code : '')
   const value = coupon ? offerLabel(coupon.discount_type,coupon.discount) + ' off your repair' : ''
   const instructions = coupon ? 'Use this email address to book. Valid once through ' +
-    (previewDate ? new Date(previewDate+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'America/New_York',dateStyle:'long'}) + ' at 11:59 PM' : new Date(Date.parse(coupon.expires_at)-1).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'long',timeStyle:'short'})) + ' Eastern time.' : ''
-  const offer = `<tr><td style="padding:24px 6%;text-align:center;background:#f8eeee">
-    ${coupon ? `<strong style="font-size:23px;color:#981c2a">${value}</strong>
-    <p style="font:700 22px monospace;letter-spacing:3px;margin:10px 0">${coupon.code}</p>
-    <p style="font-size:14px;line-height:1.5">${instructions}</p>` : ''}
+    (new Date(Date.parse(coupon.expires_at)-1).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'long',timeStyle:'short'})) + ' Eastern time.' : ''
+  const offer = `<tr><td style="padding:20px 6%;text-align:center;background:#fcf4f4">
+    ${coupon ? `<div style="font:bold 11px Arial;letter-spacing:1.4px;color:#981c2a;margin-bottom:6px">BOOKING COUPON</div><strong style="font-size:22px;color:#191919">${value}</strong>
+    <p style="font:700 22px monospace;letter-spacing:3px;margin:10px auto;border:1px dashed #b57a81;background:#fff;width:152px;padding:8px;color:#981c2a">${coupon.code}</p>
+    <p style="font-size:13px;line-height:1.5;margin:10px 0 16px">${instructions}<br>This offer is separate from the document total.</p>` : ''}
     <a href="${url}" style="background:#bf1e2e;color:#fff;display:inline-block;border-radius:28px;padding:13px 22px;font-weight:bold;text-decoration:none">${cta}</a>
   </td></tr>`
   return {

@@ -3856,3 +3856,11 @@ body .delete-btn:hover { background: #f9eaed !important; }
 .mail-review iframe { border:1px solid #ddd; border-radius:12px; width:100%; height:100%; }
 .mail-review .coupon-actions { justify-content:space-between; }
 .channel-switch { margin-bottom:20px; }
+.mail-controls { display:grid; gap:6px; min-width:0; }
+.mail-summary { font-size:14px; line-height:1.5; }
+.mail-review .mail-controls label { grid-template-columns:auto minmax(0,1fr); align-items:center; gap:12px; }
+.mail-controls select { text-overflow:ellipsis; }
+@media (max-width:560px) {
+  .mail-review .mail-controls label { grid-template-columns:minmax(0,1fr); gap:4px; }
+  .mail-review { height:84dvh; gap:8px; }
+}

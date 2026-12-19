@@ -79,7 +79,6 @@ function InvoiceEditor({ canIssueCoupons, customers = [], onCustomerSaved, store
   const emailField = useRef(null)
   const [emailRevision, setEmailRevision] = useState(null)
   const [sending, setSending] = useState(false)
-  const [sentRevision, setSentRevision] = useState('')
   const [closing, setClosing] = useState(false)
   const { record, history, resume } = store
   const dashboard = !record
@@ -253,7 +252,6 @@ function InvoiceEditor({ canIssueCoupons, customers = [], onCustomerSaved, store
         }
         throw new Error(problems[data?.status] || 'Email delivery could not be confirmed. Check before retrying.')
       }
-      setSentRevision(record.revision)
       setNotice(`${documentLabel} submitted for delivery to ${recipient}.`)
     } catch (error) {
       store.setError(error.message)
@@ -406,8 +404,8 @@ function InvoiceEditor({ canIssueCoupons, customers = [], onCustomerSaved, store
       {notice && <div className="invoice-notice no-print"><span role="status">{notice}</span><button aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
       {record && <>
       {emailRevision && emailRevision === record.revision &&
-        <DocumentEmail record={record} canIssueCoupons={canIssueCoupons} sent={sentRevision===record.revision}
-          total={money(totals.total)} onCancel={() => setEmailRevision(null)} onSend={sendDocument} />}
+        <DocumentEmail record={record} canIssueCoupons={canIssueCoupons}
+          onCancel={() => setEmailRevision(null)} onSend={sendDocument} />}
       <div className="invoice-workspace" hidden={browsing}>
         <div className={`invoice-form no-print ${invoiceView === 'edit' ? 'active' : ''}`}>
           <div className="invoice-form-section document-details">

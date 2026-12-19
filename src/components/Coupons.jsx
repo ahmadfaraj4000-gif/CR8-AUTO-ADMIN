@@ -1,4 +1,4 @@
-import { batchCsv, recipientsFrom } from '../lib/couponBatch'
+import { batchCsv } from '../lib/couponBatch'
 import { couponValue } from '../lib/couponValue'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -21,10 +21,9 @@ export default function Coupons() {
 }
 
 function EmailCoupons() {
-  const [offer, setOffer] = useState(null)
-  const [automatic, setAutomatic] = useState(false)
+  const [name,setName] = useState('')
   const [kind, setKind] = useState('dollar')
-  const [amount, setAmount] = useState('250')
+  const [amount, setAmount] = useState('')
   const [rows, setRows] = useState([])
   const [expires, setExpires] = useState('')
   const [editing, setEditing] = useState(null)
@@ -33,9 +32,7 @@ function EmailCoupons() {
   const [batch, setBatch] = useState([])
   const [page, setPage] = useState(0)
   const request = useRef({})
-  const [email, setEmail] = useState('')
-  const recipients = recipientsFrom(email)
-  const total = recipients.length * Number(quantity)
+  const total = Number(quantity)
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -43,20 +40,12 @@ function EmailCoupons() {
   const [refresh, setRefresh] = useState(0)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    supabase.rpc('estimate_offer').then(({ data, error }) => {
-      if (error) setError(error.message)
-      else setOffer(data)
-    })
-  }, [])
-
-  function resetForm(next = null, editDefault = false) {
+  function resetForm() {
+    setName('')
     setQuantity('1')
     setEditing(null)
-    setAutomatic(editDefault)
-    setKind(next?.discount_type || 'dollar')
-    setAmount(String(next?.discount ?? 250))
-    setEmail('')
+    setKind('dollar')
+    setAmount('')
     setExpires('')
     setError('')
     setNotice('')
@@ -68,7 +57,7 @@ function EmailCoupons() {
     const timer = setTimeout(async () => {
       const term = search.trim()
       let query = supabase.from('coupons').select('*').order('created_at', { ascending: false }).order('code').range(page*50,page*50+50)
-      if (term) query = query.ilike(/^\d{1,6}$/.test(term) ? 'code' : 'email', '%' + term + '%')
+      if (term) query = query.ilike(/^\d{1,6}$/.test(term) ? 'code' : term.includes('@') ? 'email' : 'coupon_name', '%' + term + '%')
       const result = await query
       if (!current) return
       setRows(result.data || [])
@@ -86,14 +75,12 @@ function EmailCoupons() {
     setNotice('')
     try {
       const value = { kind, amount: Number(amount) }
-      if (!row && !editing && !automatic) {
-        if (!total || total > 500) throw new Error('Enter recipients and generate 1 to 500 codes at a time.')
-        const invalid = recipients.find(r => !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(r))
-        if (invalid) throw new Error('Check the email address ' + invalid)
-        const args = { ...value, recipients, quantity: Number(quantity), valid_through: expires }
+      if (!row && !editing) {
+        if (!name.trim() || !total || total > 500) throw new Error('Enter a name and a quantity from 1 to 500.')
+        const args = { ...value, name:name.trim(), quantity:total, valid_through:expires }
         const signature = JSON.stringify(args)
         if (request.current.signature !== signature) request.current = { signature, id: crypto.randomUUID() }
-        const result = await supabase.rpc('issue_coupon_batch', { ...args, request_id: request.current.id })
+        const result = await supabase.rpc('generate_email_coupons', { ...args, request_id: request.current.id })
         if (result.error) throw result.error
         if (result.data?.length !== total) throw new Error('Could not confirm the full batch. Retry with the same settings.')
         request.current = {}
@@ -106,21 +93,11 @@ function EmailCoupons() {
       }
       const { data, error } = row
         ? await supabase.rpc('manage_coupon', { redeem_code: row.code }).single()
-        : automatic
-          ? await supabase.rpc('estimate_offer', value)
-          : await supabase.rpc('save_coupon', { ...value, valid_through: expires, existing_code: editing }).single()
+        : await supabase.rpc('save_coupon', { ...value, valid_through: expires, existing_code: editing }).single()
       if (error) throw error
-      if (row) setNotice('Redeemed coupon ' + row.code)
-      else if (automatic) {
-        setOffer(data)
-        resetForm()
-        setNotice('New estimate emails will offer ' + couponValue(data.discount_type, data.discount) + ' off repairs.')
-      } else {
-        resetForm()
-        setSearch('')
-        setNotice('Updated ' + data.code + ' for ' + data.email + ' · ' + couponValue(data.discount_type, data.discount) + ' off · Valid through ' + expires + ' (Eastern).')
-      }
-      if (!automatic || row) setBatch(items => items.map(item => item.code === data.code ? data : item))
+      if (!row) { resetForm(); setSearch('') }
+      setNotice((row ? 'Redeemed ' : 'Updated ') + data.code)
+      setBatch(items => items.map(item => item.code === data.code ? data : item))
       setRefresh(n => n + 1)
     } catch (failure) {
       setError(failure.message)
@@ -131,20 +108,13 @@ function EmailCoupons() {
 
   return <>
     <section className="placeholder-card">
-      <h2>{automatic ? 'Email coupon default' : editing ? 'Edit coupon ' + editing : 'Create repair coupons'}</h2>
-      <p>{automatic ? 'Sets the starting discount when emailing an invoice or estimate. You can change it before sending. Choose the expiration date each time you send a new code.' :
-        editing ? 'Changes apply to this unused code only. Share the updated offer with the customer directly.' :
-        'Share these single-use codes directly. No email is sent. Each code works with its recipient’s email through the selected date (Eastern time).'}</p>
+      <h2>{editing ? 'Edit coupon ' + editing : 'Create email coupons'}</h2>
+      <p>{editing ? 'These changes apply to this code only.' : 'Give your offer a name. Choose a code in the invoice or estimate email preview when you’re ready to send it.'}</p>
       <form className="coupon-tools coupon-create" onSubmit={event => { event.preventDefault(); save() }}>
-        {!automatic && (editing ? <label>Recipient email<input className="search-input" disabled value={email} /></label> :
-          <div className="batch-inputs">
-            <label>Recipient emails
-              <textarea className="search-input" required rows={2} disabled={busy} placeholder="Paste emails separated by commas or new lines" value={email} onChange={event => setEmail(event.target.value)} />
-            </label>
-            <label>Codes per recipient
-              <input className="search-input" type="number" min="1" max="500" step="1" required inputMode="numeric" disabled={busy} value={quantity} onChange={event => setQuantity(event.target.value)} />
-            </label>
-          </div>)}
+        {!editing && <>
+          <label>Coupon name<input className="search-input" required maxLength={60} disabled={busy} placeholder="Winter repair special" value={name} onChange={e=>setName(e.target.value)} /></label>
+          <label>Number of codes<input className="search-input" required type="number" min="1" max="500" step="1" disabled={busy} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
+        </>}
         <label>Discount type
           <select className="search-input" disabled={busy} value={kind} onChange={event => { setKind(event.target.value); setAmount('') }}>
             <option value="dollar">Dollars ($)</option>
@@ -154,35 +124,30 @@ function EmailCoupons() {
         <label>{kind === 'percent' ? 'Percent off (%)' : 'Amount off ($)'}
           <input className="search-input" type="number" required inputMode="decimal" disabled={busy} min="0.01" max={kind === 'percent' ? 100 : 99999999.99} step="0.01" value={amount} onChange={event => setAmount(event.target.value)} />
         </label>
-        {!automatic && <label>Valid through
+        <label>Valid through (Eastern)
           <input className="search-input" type="date" required disabled={busy} min={today} value={expires} onChange={event => setExpires(event.target.value)} />
-        </label>}
+        </label>
         <div className="coupon-actions">
-          <button className="primary-btn" disabled={busy}>{automatic ? 'Save default' : editing ? 'Update coupon' : total > 1 ? `Generate ${total} codes` : 'Generate code'}</button>
-          {!editing && !automatic && <small>{recipients.length} unique {recipients.length === 1 ? 'recipient' : 'recipients'} · Up to 500 codes per batch</small>}
-          {(editing || automatic) && <button className="ghost-btn" type="button" disabled={busy} onClick={() => resetForm()}>Cancel</button>}
+          <button className="primary-btn" disabled={busy}>{editing ? 'Update coupon' : total > 1 ? 'Generate ' + total + ' codes' : 'Generate code'}</button>
+          {editing ? <button className="ghost-btn" type="button" disabled={busy} onClick={resetForm}>Cancel</button> : <small>Up to 500 single-use codes per batch</small>}
         </div>
       </form>
-      {!automatic && !editing && offer && <div className="coupon-default">
-        <span>Email coupon default · <strong>{couponValue(offer.discount_type, offer.discount)} off</strong></span>
-        <button className="ghost-btn small" disabled={busy} onClick={() => resetForm(offer, true)}>Change default</button>
-      </div>}
       <div role="status">{notice}</div>
       {!!batch.length && <BatchResults key={batch[0].batch_id} rows={batch} onClose={() => setBatch([])} />}
       {error && <div className="error-box" role="alert">{error}</div>}
     </section>
     <div className="coupon-tools">
-      <input type="search" className="search-input" aria-label="Find coupon" placeholder="Find by code or email" value={search} onChange={event => { setSearch(event.target.value); setPage(0) }} />
+      <input type="search" className="search-input" aria-label="Find coupon" placeholder="Find by name, code or email" value={search} onChange={event => { setSearch(event.target.value); setPage(0) }} />
       <span>Page {page+1} · Eastern time</span>
     </div>
     <div className="table-wrap">
       <table>
-        <thead><tr><th>Code</th><th>Recipient</th><th>Issued</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>
+        <thead><tr><th>Email coupon</th><th>Assigned to</th><th>Issued</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>
           {loading || !rows.length ? <tr><td colSpan="6">{loading ? 'Loading…' : 'No coupons found.'}</td></tr> : rows.slice(0,50).map(row => {
-            const status = row.redeemed_at ? 'Redeemed' : Date.parse(row.expires_at) <= Date.now() ? 'Expired' : 'Active'
+            const status = row.redeemed_at ? 'Redeemed' : Date.parse(row.expires_at) <= Date.now() ? 'Expired' : row.email ? 'Active' : 'Available'
             return <tr key={row.code}>
-              <td><strong>{row.code}</strong><div className="cell-sub">{couponValue(row.discount_type, row.discount)} off</div></td><td>{row.email}
+              <td><strong>{row.coupon_name || 'Email coupon'}</strong><div>{row.code}</div><div className="cell-sub">{couponValue(row.discount_type, row.discount)} off</div></td><td>{row.email || 'Unassigned'}
                 {row.batch_id && <button className="batch-link" onClick={async () => {
                   const { data, error } = await supabase.from('coupons').select('*').eq('batch_id',row.batch_id).order('email').order('code')
                   if (error) return setError(error.message)
@@ -194,17 +159,15 @@ function EmailCoupons() {
               <td>{format.format(new Date(row.created_at))}</td><td>{format.format(new Date(Date.parse(row.expires_at) - 1))}</td>
               <td>{status}</td><td><div className="coupon-actions">
                 {!row.redeemed_at && <button className="ghost-btn small" disabled={busy} onClick={() => {
-                  setAutomatic(false)
                   setKind(row.discount_type)
                   setAmount(String(row.discount))
                   setEditing(row.code)
-                  setEmail(row.email)
                   setExpires(status === 'Expired' ? '' : easternDay.format(new Date(Date.parse(row.expires_at) - 1)))
                   setNotice('')
                   setError('')
                   document.querySelector('.coupon-create select').focus()
                 }}>Edit coupon</button>}
-                {status === 'Active' && <button className="secondary-btn" disabled={busy || !!editing || automatic} onClick={() => save(row)}>Redeem</button>}</div></td>
+                {status === 'Active' && <button className="secondary-btn" disabled={busy || !!editing} onClick={() => save(row)}>Redeem</button>}</div></td>
             </tr>
           })}
         </tbody>
@@ -221,8 +184,8 @@ function BatchResults({rows,onClose}) {
   const [message,setMessage] = useState('')
   async function copy() {
     try {
-      await navigator.clipboard.writeText(rows.map(r => r.email + '\t' + r.code).join('\n'))
-      setMessage('Recipients and codes copied.')
+      await navigator.clipboard.writeText(rows.map(r => (r.coupon_name || r.email) + '\t' + r.code).join('\n'))
+      setMessage('Codes copied.')
     } catch { setMessage('Clipboard unavailable. Download the CSV instead.') }
   }
   function download() {
@@ -240,7 +203,7 @@ function BatchResults({rows,onClose}) {
       <button className="ghost-btn small" onClick={onClose}>Close</button>
     </div>
     <span role="status">{message}</span>
-    <ul>{rows.map(r => <li key={r.code}><strong>{r.code}</strong> {r.email} · {couponValue(r.discount_type,r.discount)} off · {r.redeemed_at ? 'Redeemed' : 'Expires ' + format.format(new Date(Date.parse(r.expires_at)-1))}</li>)}</ul>
+    <ul>{rows.map(r => <li key={r.code}><strong>{r.code}</strong> {r.coupon_name || r.email} · {couponValue(r.discount_type,r.discount)} off · {r.redeemed_at ? 'Redeemed' : 'Expires ' + format.format(new Date(Date.parse(r.expires_at)-1))}</li>)}</ul>
   </section>
 }
 
