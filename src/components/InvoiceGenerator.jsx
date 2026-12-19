@@ -1,3 +1,4 @@
+import DocumentEmail from './DocumentEmail'
 import { groupCustomers, matchesCustomer, documentCustomer } from '../lib/customerDirectory'
 import logo from '../assets/logo.png'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -63,7 +64,7 @@ export default function InvoiceGenerator(props) {
   return <InvoiceEditor {...props} store={store} />
 }
 
-function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
+function InvoiceEditor({ canIssueCoupons, customers = [], onCustomerSaved, store }) {
   const [invoiceView, setInvoiceView] = useState('edit')
   const [historyFilter, setHistoryFilter] = useState('all')
   const [historySearch, setHistorySearch] = useState('')
@@ -76,6 +77,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
   const [voidId, setVoidId] = useState('')
   const [voidReason, setVoidReason] = useState('')
   const emailField = useRef(null)
+  const [emailRevision, setEmailRevision] = useState(null)
   const [sending, setSending] = useState(false)
   const [sentRevision, setSentRevision] = useState('')
   const [closing, setClosing] = useState(false)
@@ -155,6 +157,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
 
   function fillCustomer(customer, vehicle) {
     const fields = documentCustomer(customer, vehicle)
+    fields.estimateLeadId = vehicle?.estimateLeadId || null
     if ((invoice.customerName || invoice.customerPhone || invoice.customerEmail || invoice.vehicle || invoice.vin) &&
       !window.confirm('Replace the customer and vehicle on this document? Charges and payments will stay unchanged.')) return false
     const saved = setInvoice(current => ({ ...current, ...fields }))
@@ -205,7 +208,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
     }
   }
 
-  async function emailDocument() {
+  function emailDocument() {
     const recipient = (invoice.customerEmail || '').trim()
     if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(recipient)) {
       setInvoiceView('edit')
@@ -220,15 +223,20 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
       setNotice('Add a charge before emailing this document.')
       return
     }
-    const action = sentRevision === record.revision ? 'Send another copy of' : 'Email'
-    if (!window.confirm(`${action} ${documentLabel.toLowerCase()} ${invoice.invoiceNumber} to ${recipient}?\n\n${[invoice.customerName, invoice.vehicle].filter(Boolean).join(' · ')}\nTotal ${money(totals.total)}`)) return
+    setEmailRevision(record.revision)
+  }
+
+  async function sendDocument(offer) {
+    setEmailRevision(null)
+    if (emailRevision !== record.revision) return
+    const recipient = invoice.customerEmail.trim()
     setSending(true)
     setNotice('')
     try {
       if (!(await store.sync(record))) return
       const { data, error } = await supabase.functions.invoke('send-cr8-notifications', {
         headers: { 'x-cr8-document': 'email' },
-        body: { id: record.id, revision: record.revision, recipient }
+        body: { id: record.id, revision: record.revision, recipient, offer }
       })
       if (error) {
         if ([401,403].includes(error.context?.status)) throw new Error('Sign in again to email documents.')
@@ -236,6 +244,7 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
       }
       if (data?.status !== 'accepted') {
         const problems = {
+          coupon: 'Coupon unavailable or changed. Check Coupons before trying again.',
           stale: 'This document changed. Refresh history and review it before sending.',
           recipient: 'Check the saved customer email and try again.',
           empty: 'Add a charge before sending.',
@@ -396,6 +405,9 @@ function InvoiceEditor({ customers = [], onCustomerSaved, store }) {
       {store.error ? <div className="invoice-error no-print" role="alert"><p>{store.error}</p><button className="ghost-btn small" onClick={store.refresh}>Retry shared storage</button>{record && store.error.includes(`Invoice ${record.invoice.invoiceNumber} changed on another device`) ? <button className="ghost-btn small" onClick={openSharedVersion}>Open shared version and keep my copy</button> : null}</div> : null}
       {notice && <div className="invoice-notice no-print"><span role="status">{notice}</span><button aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
       {record && <>
+      {emailRevision && emailRevision === record.revision &&
+        <DocumentEmail record={record} canIssueCoupons={canIssueCoupons} sent={sentRevision===record.revision}
+          total={money(totals.total)} onCancel={() => setEmailRevision(null)} onSend={sendDocument} />}
       <div className="invoice-workspace" hidden={browsing}>
         <div className={`invoice-form no-print ${invoiceView === 'edit' ? 'active' : ''}`}>
           <div className="invoice-form-section document-details">

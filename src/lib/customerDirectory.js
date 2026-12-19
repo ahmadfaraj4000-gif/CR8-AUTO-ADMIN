@@ -34,6 +34,7 @@ export function customerFromSubmission(row, appointment = false) {
 function addVehicle(vehicles, row) {
   const next = { vehicle: vehicleName(row), vin: clean(row.vin), plate: clean(row.plate), mileage: clean(row.mileage) }
   if (!Object.values(next).some(Boolean)) return
+  if (row.sourceTable === 'estimate_leads') next.estimateLeadId = row.sourceId
   const matches = vehicles.filter(v => {
     if (next.vin && v.vin) return identifier(v.vin) === identifier(next.vin)
     if (next.plate && v.plate) return identifier(v.plate) === identifier(next.plate)

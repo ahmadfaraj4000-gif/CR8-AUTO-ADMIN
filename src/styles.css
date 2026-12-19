@@ -3827,3 +3827,32 @@ body .delete-btn:hover { background: #f9eaed !important; }
   .coupon-create label, .coupon-create label:first-child { flex-basis: 100%; }
   .coupon-create .coupon-actions button { flex: 1 0 auto; }
 }
+
+.coupon-create .batch-inputs { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0,1fr) 180px; gap: 14px; }
+.coupon-create .batch-inputs textarea { height: auto; resize: vertical; min-height: 74px; font: inherit; font-weight: 400; border-radius: 10px; }
+.batch-results { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 16px; }
+.batch-results strong { margin-right: auto; }
+.batch-results ul { max-height: 245px; overflow: auto; list-style: none; padding: 0; }
+.batch-results li { padding: 10px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; font-size: 14px; }
+.batch-results li strong { font-variant-numeric: tabular-nums; margin-right: 8px; }
+.batch-link { display: block; padding: 6px 0; border: 0; background: none; color: #a51e2c; font-weight: 600; }
+.document-email { width: min(92vw,480px); max-height: 90dvh; padding: 24px; margin: auto; color: #191919; border: 0; border-radius: 18px; overflow-wrap: anywhere; }
+.document-email::backdrop { background: rgba(20,22,20,.65); }
+.document-email h2 { margin: 0; }
+.document-email form, .document-email label { display: grid; gap: 16px; min-width: 0; }
+.document-email label { gap: 6px; font-weight: 600; font-size: 14px; }
+.document-email :is(select,input) { color: #191919; width: 100%; min-width: 0; padding: 10px; font-size: 16px; background: white; border: 1px solid #ccc; border-radius: 10px; min-height: 44px; }
+.document-email .coupon-actions { justify-content: flex-end; }
+.document-email small { color: #505650; line-height: 1.5; }
+.email-offer { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; }
+@media(max-width:580px) {
+  .coupon-create .batch-inputs, .email-offer { grid-template-columns: minmax(0,1fr); }
+  .document-email { padding: 18px; }
+}
+
+.document-email.reviewing { width:min(96vw,750px); padding:clamp(12px,3vw,24px); }
+.mail-review { display:grid; gap:10px; grid-template-rows:auto auto auto minmax(145px,1fr) auto; height:min(800px,80dvh); grid-template-columns:minmax(0,1fr); }
+.mail-review header { display:flex; justify-content:space-between; align-items:center; }
+.mail-review iframe { border:1px solid #ddd; border-radius:12px; width:100%; height:100%; }
+.mail-review .coupon-actions { justify-content:space-between; }
+.channel-switch { margin-bottom:20px; }

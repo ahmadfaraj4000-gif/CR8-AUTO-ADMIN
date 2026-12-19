@@ -865,7 +865,7 @@ export default function App() {
         ) : null}
 
         {activeTab === 'invoices' ? (
-          <InvoiceGenerator customers={customers} onCustomerSaved={saveCustomer} />
+          <InvoiceGenerator canIssueCoupons={canDeleteRecords} customers={customers} onCustomerSaved={saveCustomer} />
         ) : null}
 
         {activeTab === 'customers' ? (
