@@ -92,13 +92,16 @@ ${terms?`<div style="margin-top:22px;${caption}">Notes &amp; terms</div><div sty
 
 }
 
-type MailOffer = {code: string; discount_type: string; discount: number; expires_at: string}
+type MailOffer = {code: string; discount_type: string; discount: number; expires_at: string; per_customer?:number; shared?:boolean}
 
 const cta = 'Book your appointment to finalize your estimate'
 function bookingEmail(content: ReturnType<typeof documentEmail>, coupon?: MailOffer) {
   const url = 'https://cr8autos.com/booking.html' + (coupon ? '#coupon='+coupon.code : '')
   const value = coupon ? offerLabel(coupon.discount_type,coupon.discount) + ' off your repair' : ''
-  const instructions = coupon ? 'Use this email address to book. Valid once through ' +
+  const limit = coupon?.per_customer || 1
+  const instructions = coupon ? 'Book with this email address. ' +
+    (limit===1 ? 'One use per customer.' : 'Up to ' + limit + ' uses per customer.') +
+    (coupon.shared ? ' Subject to availability.' : '') + ' Valid through ' +
     (new Date(Date.parse(coupon.expires_at)-1).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'long',timeStyle:'short'})) + ' Eastern time.' : ''
   const offer = `<tr><td style="padding:20px 6%;text-align:center;background:#fcf4f4">
     ${coupon ? `<div style="font:bold 11px Arial;letter-spacing:1.4px;color:#981c2a;margin-bottom:6px">BOOKING COUPON</div><strong style="font-size:22px;color:#191919">${value}</strong>

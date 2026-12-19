@@ -20,31 +20,27 @@ export default function DocumentEmail({ record, canIssueCoupons, onCancel, onSen
   const [request] = useState(() => crypto.randomUUID())
   const selected = codes.find(c=>c.code===choice)
   const message = bookingEmail(documentEmail(record),selected)
-  const ready = codes.filter(c=>!c.email)
-  const assigned = codes.filter(c=>c.email)
+  const ready = codes.filter(c=>c.shared || !c.email)
+  const assigned = codes.filter(c=>!c.shared && c.email)
 
   useEffect(()=>{
     const modal = dialog.current
     modal.showModal()
     let active = true
-    async function list(assigned) {
+    async function list() {
       const rows = []
-      for (let offset=0;;offset+=500) {
-        let query = supabase.from('coupons')
-          .select('code,coupon_name,email,discount_type,discount,expires_at,estimate_id,email_lead_id')
-          .is('redeemed_at',null).gt('expires_at',new Date().toISOString())
-        query = assigned ? query.eq('email',recipient.toLowerCase()) : query.is('email',null)
-        const {data,error} = await query.order('coupon_name').order('code').range(offset,offset+499)
+      for (let offset=0;active;offset+=500) {
+        const {data,error}=await supabase.rpc('available_email_coupons',{
+          recipient,source_lead:record.invoice.estimateLeadId || null
+        }).range(offset,offset+499)
         if(error) throw error
         rows.push(...data)
-        if(data.length<500 || !active) return rows
+        if(data.length<500) break
       }
+      return rows
     }
-    if(canIssueCoupons) Promise.all([list(false),list(true)]).then(groups=>{
-      if(active) setCodes(groups.flat().filter(c=>{
-        const lead = c.estimate_id || c.email_lead_id
-        return !lead || !record.invoice.estimateLeadId || lead===record.invoice.estimateLeadId
-      }))
+    if(canIssueCoupons) list().then(rows=>{
+      if(active) setCodes(rows)
     }).catch(()=>{if(active) setError('Unable to load coupons. Reopen to retry or send without one.')})
       .finally(()=>{if(active) setLoading(false)})
     return ()=>{active=false;modal.close()}

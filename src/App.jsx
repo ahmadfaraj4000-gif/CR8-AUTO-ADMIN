@@ -883,7 +883,7 @@ export default function App() {
           />
         ) : null}
 
-        {activeTab === 'coupons' && canDeleteRecords && <Coupons />}
+        {activeTab === 'coupons' && canDeleteRecords && <Coupons bookings={bookings} onSelect={setSelectedBooking} />}
       </main>
 
       <AppointmentModal
