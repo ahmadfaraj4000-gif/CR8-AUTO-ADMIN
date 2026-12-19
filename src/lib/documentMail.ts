@@ -105,7 +105,7 @@ ${terms?`<div style="margin-top:22px;${caption}">Notes &amp; terms</div><div sty
     if (!estimate && paid>0) comparison.push(['Balance with coupon',dollars(Math.max(0,price-paid))])
     const heading = `<div style="${caption};color:#eee">${name}</div>
       <strong style="display:block;font-size:32px;line-height:1.3;color:#fff">${dollars(price)}</strong>
-      <div style="font-size:14px;color:#ddd">Was <s>${dollars(total)}</s> &nbsp;·&nbsp; You save ${dollars(total-price)}</div>
+      <div style="font-size:14px;color:#ddd">Was <s>${dollars(total)}</s></div>
       ${!estimate && paid>0 ? `<div style="margin-top:6px">Balance with coupon ${dollars(Math.max(0,price-paid))}</div>` : ''}`
     return {heading,comparison,note:'Book with the code to get this price. The attached '+label.toLowerCase()+' shows the original total.'}
   }
@@ -128,7 +128,7 @@ function bookingEmail(content: ReturnType<typeof documentEmail>, coupon?: MailOf
     (coupon.shared ? ' Subject to availability.' : '') + ' Valid through ' +
     (new Date(Date.parse(coupon.expires_at)-1).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'long',timeStyle:'short'})) + ' Eastern time.' : ''
   const offer = `<tr><td style="padding:20px 6%;text-align:center;background:#fcf4f4">
-    ${coupon ? `<div style="font:bold 11px Arial;letter-spacing:1.4px;color:#981c2a;margin-bottom:6px">BOOKING COUPON</div><strong style="font-size:22px;color:#191919">${value}</strong>
+    ${coupon ? `${comparison.length ? `<div style="font:800 32px/1.15 Arial,sans-serif;letter-spacing:-0.6px;color:#ad1427;margin:0 0 6px;text-transform:uppercase;text-wrap:balance">You save <span style="white-space:nowrap">${comparison[1][1]}</span></div>` : ''}<strong style="font-size:18px;color:#191919">${value}</strong>
     <p style="font:700 22px monospace;letter-spacing:3px;margin:10px auto;border:1px dashed #b57a81;background:#fff;width:152px;padding:8px;color:#981c2a">${coupon.code}</p>
     <p style="font-size:13px;line-height:1.5;margin:10px 0 16px">${instructions}<br>${note || 'This offer is separate from the document total.'}</p>` : ''}
     <a href="${url}" style="background:#bf1e2e;color:#fff;display:inline-block;border-radius:28px;padding:13px 22px;font-weight:bold;text-decoration:none">${cta}</a>
